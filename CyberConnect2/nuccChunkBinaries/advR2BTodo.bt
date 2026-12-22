@@ -1,0 +1,61 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advR2BTodo.bt
+// Purpose: advR2BTodo: Road to Boruto to-do list.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4 (Road to Boruto update). Version 1000. Record size 0x38.
+#ifndef CC2_ADVR2BTODO_BT
+#define CC2_ADVR2BTODO_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 No;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    TBinString TitleMessageId;
+    TBinString OutlineMessageId;
+    int32 Unused_18[2] <comment="0 in every stock file.">;
+    TBinString RewardItemId;
+    int32 RewardCount;
+    int32 Param_2C;
+    int32 Param_30;
+    int32 Unused_34 <comment="0 in every stock file.">;
+} TAdvR2BTodo <read=Read_TAdvR2BTodo, optimize=false>;
+
+string Read_TAdvR2BTodo(TAdvR2BTodo &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.No, ReadBinString(e.TitleMessageId), ReadBinString(e.OutlineMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvR2BTodo Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advR2BTodo <optimize=false>;
+
+#ifndef XFBIN
+advR2BTodo AdvR2BTodoData;
+#endif
+
+#endif

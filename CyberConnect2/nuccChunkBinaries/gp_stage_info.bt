@@ -1,0 +1,56 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: gp_stage_info.bt
+// Purpose: gp_stage_info: group battle stages.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update). Version 1001. Record size 0x98.
+#ifndef CC2_GP_STAGE_INFO_BT
+#define CC2_GP_STAGE_INFO_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString StageParamId;
+    TBinString File;
+    TBinString ChunkName;
+    TBinString NavMesh;
+    int32 Unused_20[30] <comment="0 in every stock file.">;
+} TGp_stage_info <read=Read_TGp_stage_info, optimize=false>;
+
+string Read_TGp_stage_info(TGp_stage_info &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.StageParamId), ReadBinString(e.File));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TGp_stage_info Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} gp_stage_info <optimize=false>;
+
+#ifndef XFBIN
+gp_stage_info Gp_stage_infoData;
+#endif
+
+#endif

@@ -3,52 +3,59 @@
 //
 //      File: nuccChunkClump.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkClump data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Every version is parsed (0x66..0x7A verified); LOD, shadow and bounds fields explained
 //------------------------------------------------
 
 #include "/../include.h"
 
+// Bit 0: nuccClump::Init (NX 0x71010ED9C8) registers the clump with nuccZSortManager.
+// Bit 1: nuccChunkClump::Parse (NX 0x71010DBDAC, S4 0x140A83C40) reads the bounding box.
+string NuccClumpFlagNames( u32& flags )
+{
+    local string str = "";
+    if ( flags & 1 ) str += "0x1 = clump gets its own depth-sorted ID for shading (normal for characters). ";
+    if ( flags & 2 ) str += "0x2 = BoundingBox is stored below. ";
+    if ( flags & ~3 ) str += "Other bits: not read by the clump code. ";
+    if ( flags == 0 ) str = "None set. (0x1 = clump gets its own depth-sorted ID for shading, 0x2 = BoundingBox is stored below)";
+    return str;
+}
+
 typedef struct
 {
 
-// Please ignore the incorrect indentation here in favor of having a cleaner git diff
-if ( parentof(this).Version != 0x79 && parentof(this).Version != 0x7A )
-{
-    u8 Data[parentof(this).Size];
-}
-else
-{
-    local u32 PageStartForRead = parentof(parentof(this)).pageStart;
+    // The engine reads every version with this one layout; only the last field is version dependent.
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(this)).pageStart;
 
     // NX nuccChunkClump::Parse 0x71010DBDAC tests mask 2, not equality with 2.
-    u32 Flags <format=hex, comment="Former Field00. Mask 0x02 includes a 28-byte bounding block.">;
+    u32 Flags <format=hex, comment=NuccClumpFlagNames>;
 
-    u16 CoordCount;
-    u8  ModelGroupCount <comment="Former CoordFlags[0]; count of following model groups.">;
-    u8  ExtraGroupCount <comment="Former CoordFlags[1]; count of the second group list.">;
+    u16 CoordCount <comment="Number of bones (nuccChunkCoord) in this skeleton.">;
+    u8  ModelGroupCount <comment="Number of detail levels (LOD) in ModelGroups. 1 = no LOD switching.">;
+    u8  ExtraGroupCount <comment="Number of detail levels in ExtraGroups, the models used for shadows and motion blur.">;
 
     if ( Flags & 2 )
     {
         struct
         {
-            TVector3 BoundsVector0;
-            TVector3 BoundsVector1;
-            u16 Unknown18 <comment="Endian-converted by Parse; semantic use not established.">;
-            u8 Reserved1A[2];
-        } BoundingBox <comment="Former UnkCoords[14]; six FLOAT32 values followed by four bytes.">;
+            TVector3 BoundsMin <comment="Lowest X, Y, Z corner, relative to the clump origin.">;
+            TVector3 BoundsMax <comment="Highest X, Y, Z corner, relative to the clump origin.">;
+            u16 Unused18 <comment="Not used: the engine reads this value and throws it away. Holds leftover garbage.">;
+            u8 Reserved1A[2] <comment="Padding, never read. Holds leftover garbage.">;
+        } BoundingBox <comment="Box around the whole object: it is not drawn while the box is off screen. Without it the box is built from the models, with no such skip.">;
     }
 
-    s16 CoordNodeParents[CoordCount] <comment="Indices in this clump's coordinate list; negative means no parent.">;
-    struct TXfbinChunkIndexU32 CoordNodeIndices(PageStartForRead)[CoordCount];
+    s16 CoordNodeParents[CoordCount] <comment="Parent of each bone, as a position in CoordNodeIndices. -1 = attached to the clump root. A parent always comes before its children.">;
+    struct TXfbinChunkIndexU32 CoordNodeIndices(PageStartForRead)[CoordCount] <comment="The bones: one page-local chunk slot per bone, each pointing at a nuccChunkCoord.">;
 
     // This only lists the parents, not the node whose parent is listed
-    local int i;
+    local int i <hidden=true>;
     struct
     {
-        local s32 currentIndex;
+        local s32 currentIndex <hidden=true>;
         for ( i = 0; i < CoordCount; i++ )
         {
             if ( CoordNodeParents[i] >= 0 )
@@ -61,12 +68,12 @@ else
                         currentIndex,
                         parentof(parentof(parentof(this))).pageStart
                     )] ) );
-                    struct TChunkMap ChunkMap;
+                    struct TChunkMap ChunkMap <comment="Parent bone.">;
                 }
                 FPop();
             }
         }
-    } CoordNodeParentsChunks;
+    } CoordNodeParentsChunks <comment="Viewer helper, no extra file data: the parent bone names, listed only for bones that have a parent.">;
 
     struct
     {
@@ -78,38 +85,45 @@ else
                     CoordNodeIndices[i].Index,
                     parentof(parentof(parentof(this))).pageStart
                 )] ) );
-                struct TChunkMap ChunkMap;
+                struct TChunkMap ChunkMap <comment="Bone.">;
             }
             FPop();
         }
-    } CoordNodeIndicesChunks;
+    } CoordNodeIndicesChunks <comment="Viewer helper, no extra file data: the bone names, in the order of CoordNodeIndices.">;
 
-    struct TNuccClumpModelGroup ModelGroups[ModelGroupCount] <optimize=false>;
-    struct TNuccClumpModelGroup ExtraGroups[ExtraGroupCount] <optimize=false>;
+    // LOD: nuccClump::UpdateLodInfo NX 0x71010F1750 / S4 0x140A1CC10. Drawing: nuccClump::DrawModel.
+    struct TNuccClumpModelGroup ModelGroups[ModelGroupCount] <optimize=false, comment="Models to draw, one group per detail level, nearest first. Only one group is shown at a time.">;
+    // nuccClump::DrawShadowVelocity NX 0x71010F1AA4 / S4 0x140A1A510.
+    struct TNuccClumpModelGroup ExtraGroups[ExtraGroupCount] <optimize=false, comment="Models for the shadow and motion blur passes, one group per detail level. If a level is missing, the last group is used.">;
 
     if ( parentof(this).Version >= 0x73 )
     {
-        s16 ExtraValue;
+        s16 LodBaseCoordIndex <comment="Bone (position in CoordNodeIndices) whose distance to the camera picks the detail level. -1 = measure from the clump itself.">;
     }
+} TNuccClump <optimize=false, read=ReadTNuccClump>;
 
+string ReadTNuccClump( struct TNuccClump& value )
+{
+    local string str = "";
+    SPrintf( str, "%d bones, %d detail level(s), %d shadow/blur level(s)", value.CoordCount, value.ModelGroupCount, value.ExtraGroupCount );
+    return str;
 }
-} TNuccClump <optimize=false>;
 
 typedef struct
 {
-    u16 Count <comment="Number of model references in this group; each reference is four bytes.">;
-    local u32 PageStartForRead = parentof(parentof(parentof(this))).pageStart;
+    u16 Count <comment="Number of models in this group. Keep it equal in every group of a list: the engine partly relies on the count of the first group.">;
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(parentof(this))).pageStart;
 
     // The named NX parser always reads an eight-byte group header, including for zero models.
     {
-        u8 Flags[2];
+        u8 Flags[2] <comment="Not flags: padding the engine never reads. Holds leftover garbage in many files.">;
 
-        f32 LodDistance <comment="Stored group float; LOD interpretation is inherited, not a recovered member name.">;
-        struct TXfbinChunkIndexS32 Indices(PageStartForRead)[Count];
+        f32 LodDistance <comment="Camera distance (game units) from which this level replaces the previous one. First level is normally 0. Ignored in ExtraGroups, which hold 3.4e38.">;
+        struct TXfbinChunkIndexS32 Indices(PageStartForRead)[Count] <comment="Models (or billboards, effect batches) by page-local chunk slot. -1 = empty. The same position in each level is the same part.">;
 
         struct
         {
-            local s32 currentIndex;
+            local s32 currentIndex <hidden=true>;
             for ( i = 0; i < Count; i++ )
             {
                 // The loader treats -1 as a null model, not as page slot zero.
@@ -122,11 +136,22 @@ typedef struct
                             currentIndex,
                             parentof(parentof(parentof(parentof(this)))).pageStart
                         )] ) );
-                        struct TChunkMap ChunkMap;
+                        struct TChunkMap ChunkMap <comment="Model.">;
                     }
                     FPop();
                 }
             }
-        } ModelGroupChunks;
+        } ModelGroupChunks <comment="Viewer helper, no extra file data: the model names, in order, without the empty (-1) entries.">;
     }
-} TNuccClumpModelGroup <optimize=false>;
+} TNuccClumpModelGroup <optimize=false, read=ReadTNuccClumpModelGroup>;
+
+string ReadTNuccClumpModelGroup( struct TNuccClumpModelGroup& value )
+{
+    local string str = "";
+    // ExtraGroups store the largest float here; the engine does not use it.
+    if ( value.LodDistance > 1000000000.0 )
+        SPrintf( str, "%d model(s)", value.Count );
+    else
+        SPrintf( str, "%d model(s), from distance %.1f", value.Count, value.LodDistance );
+    return str;
+}

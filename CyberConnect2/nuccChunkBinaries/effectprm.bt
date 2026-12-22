@@ -1,0 +1,58 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: effectprm.bt
+// Purpose: effectprm: hit effect files and animations. Record size 0x88.
+//------------------------------------------------
+#ifndef CC2_EFFECTPRM_BT
+#define CC2_EFFECTPRM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <uint32>
+{
+    EFF_NONE = 0,
+    EFF_STANDARD = 1,
+    EFF_NO_SCALING = 2,
+    EFF_PLACED_ONCE = 3,
+    EFF_STANDARD_2 = 4,
+    EFF_GUARD_GAUGE = 5,
+    EFF_FOLLOW_DOUBLE_SIZE = 6
+} TEffectPrmType;
+
+typedef struct
+{
+    uint32 EffectId;
+    TEffectPrmType Type;
+    char FilePath[64];
+    char AnimationName[64];
+} TEffectPrm <read=ReadEffectPrm, optimize=false>;
+
+string ReadEffectPrm(TEffectPrm &e)
+{
+    local string s;
+    SPrintf(s, "%u: %s", e.EffectId, e.AnimationName);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Count;
+    if (Count > 0)
+        TEffectPrm Effect[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()] <comment="Unused bytes after the last entry.">;
+} effectprm <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+effectprm EffectPrm;
+#endif
+
+#endif // CC2_EFFECTPRM_BT

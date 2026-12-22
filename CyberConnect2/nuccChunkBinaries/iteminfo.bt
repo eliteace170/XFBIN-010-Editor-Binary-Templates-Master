@@ -1,86 +1,88 @@
 //------------------------------------------------
-//--- 010 Editor v14.0 Binary Template
-//
-//      File:ItemInfo.xfbin 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: iteminfo.bt
+// Purpose: itemInfo: battle items, materials and other goods. Record size 0x78.
 //------------------------------------------------
+#ifndef CC2_ITEMINFO_BT
+#define CC2_ITEMINFO_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int32>
+{
+    ITEM_BATTLE = 0,
+    ITEM_EVENT = 1,
+    ITEM_CONSUMABLE = 2,
+    ITEM_COSTUME_MATERIAL = 4,
+    ITEM_MONEY = 6
+} TItemCategory;
+
+typedef enum <int32>
+{
+    USE_INSTANT = 0,
+    USE_THROWN = 1,
+    USE_THROWN_WITH_POWER = 2,
+    USE_INSTANT_CHARACTER_SKILL = 3,
+    USE_NOT_IN_BATTLE = 4
+} TItemUse;
 
 typedef struct
 {
-BigEndian();
-int32 Filesize2; // binary file total size minus first 4 bytes
-LittleEndian();
-int32 typeTypeVersion;
-int32 entryCount; // total entries in the structure
-int32 padding;
-int padding2;
-local int Pos;
+    TBinString ItemId;
+    int32 SortOrder;
+    int32 Unused1 <comment="Never read by the game.">;
+    TBinString NameMessageId;
+    TBinString ShopNameMessageId;
+    TBinString UnusedMessageId <comment="Never read by the game.">;
+    TItemCategory Category;
+    int32 Unused2 <comment="Never read by the game.">;
+    int32 BuyPrice;
+    int32 SellPrice;
+    int32 SellPriceOverride;
+    int32 Unused3 <comment="Never read by the game.">;
+    TBinString Comment <comment="Developer comment; never read by the game.">;
+    int32 ItemType;
+    int32 Rarity;
+    TItemUse UseType;
+    int32 Unused4 <comment="Never read by the game.">;
+    TBinString ConditionOrSkill <comment="conditionprm name or skill slot.">;
+    float EffectValue;
+    int32 Unused5 <comment="Never read by the game.">;
+    int32 Unused6 <comment="Never read by the game.">;
+    int32 StartingAmount;
+    int32 Unused7 <comment="Never read by the game.">;
+    int32 Unused8 <comment="Never read by the game.">;
+} TItemInfo <read=ReadItemInfo, optimize=false>;
 
-struct
+string ReadItemInfo(TItemInfo &e)
 {
-    uint64 ItemIdOffset;
-    Pos = FTell();
-    FSeek(Pos + ItemIdOffset - 8);
-    string BattleItemName;
-    FSeek(Pos);
-    
-    int32 unk1;
-    int32 Itempadding;
-    
-    local int i;
-    for (i = 0; i < 3; i++)
-    {
-        struct
-        {
-            uint64 ItemIconOffset;
-            Pos = FTell();
-            FSeek(Pos + ItemIconOffset - 8);
-            string BattleIconName;
-            FSeek(Pos);
-        }BattleIconNames <read = BattleIconName>;
-            
-    }
-    int32 unk2;
-    int32 unk3;
-    int32 unk4;
-    int32 unk5;
-    int32 unk6;
-    int32 unk7;
-    
-    uint64 ItemNameOffset;
-    Pos = FTell();
-    FSeek(Pos + ItemNameOffset - 8);
-    string ItemNameComment;//comment might be in jappanese;
-    FSeek(Pos);
-    int32 unk9;
-    int32 unk10;
-    int32 unk11;
-    int32 unk12;
-    
-    uint64 ConditionPrm_IdOffset;
-    Pos = FTell();
-    FSeek(Pos + ConditionPrm_IdOffset - 8);
-    string ConditionPrmName;
-    FSeek(Pos);
-    int32 unk13;
-    int32 unk14;
-    int32 unk15;
-    int32 unk16;
-    int32 unk17;
-    int32 unk18;
-    
-    
-    
-    
-    
-}ItemInfoEntries[entryCount] <read = BattleItemName, optimize = false>;
-
-
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.ItemId));
+    return s;
 }
-iteminfo <optimize = false>;
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TItemInfo ItemInfoEntries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} iteminfo <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+iteminfo Data;
+#endif
+
+#endif // CC2_ITEMINFO_BT

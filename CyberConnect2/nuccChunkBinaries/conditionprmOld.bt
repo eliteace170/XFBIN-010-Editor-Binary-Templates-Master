@@ -1,0 +1,75 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: conditionprmOld.bt
+// Purpose: conditionprm: conditions in the games before Storm 4.
+//------------------------------------------------
+// Seen in: Storm 3, Revolution. Record size 0xB8.
+#ifndef CC2_CONDITIONPRMOLD_BT
+#define CC2_CONDITIONPRMOLD_BT
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    char ConditionName[64];
+    float Duration;
+    float AttackModifier;
+    float DefenseModifier;
+    float SpeedModifier;
+    float SupportAttackModifier;
+    float HealthRecovery;
+    float Poison;
+    float ChakraRecovery;
+    float ChakraShave;
+    float ChakraRevival;
+    float Param_68;
+    float ChakraDrain;
+    float ChakraGain;
+    float ChakraUse;
+    int32 Unused_78;
+    float SupportGauge;
+    float StormGauge;
+    float GuardBreak;
+    float SubstitutionGauge;
+    int16 Unused_8C;
+    int16 ProjectileResist;
+    int16 AutoDodge;
+    int16 Seal;
+    int16 Sleep;
+    int16 Param_96;
+    int16 Stun;
+    int16 ColorEffect;
+    float ColorR;
+    float ColorG;
+    float ColorB;
+    float MaxOpacity;
+    float OpacityStep;
+    float Param_B0;
+    float MinOpacity;
+    Assert(FTell() == EntryStart + 0xB8, "Wrong record size");
+} TConditionPrmOld <read=Read_TConditionPrmOld, optimize=false>;
+
+string Read_TConditionPrmOld(TConditionPrmOld &e)
+{
+    local string s;
+    s = e.ConditionName;
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0)
+        TConditionPrmOld Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} conditionprmOld <optimize=false>;
+
+#ifndef XFBIN
+conditionprmOld ConditionprmOldData;
+#endif
+
+#endif

@@ -1,0 +1,60 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: resultGradeParam.bt
+// Purpose: resultGradeParam: battle result bonuses.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates) and from the Storm 3 code.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update), Connections. Version 1002. Record size 0x30.
+#ifndef CC2_RESULTGRADEPARAM_BT
+#define CC2_RESULTGRADEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString GradeId;
+    TBinString NameMessageId;
+    TBinString UnitMessageId;
+    uint32 ListMask <format=hex, comment="Bits 1, 2, 4 and 8 put the entry in one of four result lists.">;
+    int32 Param_1C;
+    int32 Param_20;
+    int32 Param_24;
+    int32 Param_28;
+    int32 Param_2C;
+} TResultGradeParam <read=Read_TResultGradeParam, optimize=false>;
+
+string Read_TResultGradeParam(TResultGradeParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.GradeId), ReadBinString(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TResultGradeParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} resultGradeParam <optimize=false>;
+
+#ifndef XFBIN
+resultGradeParam ResultGradeParamData;
+#endif
+
+#endif

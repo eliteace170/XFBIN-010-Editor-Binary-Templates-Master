@@ -1,71 +1,90 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: Conditionprm
-//   Authors: HydraBladeZ
-//   Version: 1.0
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: conditionprm.bt
+// Purpose: conditionprm: buffs, debuffs and awakening conditions. Record size 0xB0.
+// Original author: HydraBladeZ
 //------------------------------------------------
+#ifndef CC2_CONDITIONPRM_BT
+#define CC2_CONDITIONPRM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int16>
+{
+    COLOR_NONE = 0,
+    COLOR_FADE_OUT = 1,
+    COLOR_PULSE = 2,
+    COLOR_FADE_IN = 3
+} TConditionColor;
+
+typedef struct { float R; float G; float B; } TConditionRgb <read=ReadConditionRgb>;
+string ReadConditionRgb(TConditionRgb &c)
+{
+    local string s;
+    SPrintf(s, "R %g, G %g, B %g", c.R, c.G, c.B);
+    return s;
+}
+
 typedef struct
 {
+    char ConditionName[64];
+    int32 Duration <comment="Frames.">;
+    float AttackModifier;
+    float DefenseModifier;
+    float SpeedModifier;
+    float SupportAttackModifier;
+    float HealthRecovery;
+    float Poison <comment="Health lost over time.">;
+    float ChakraRecovery;
+    float ChakraShave;
+    float ChakraRevival;
+    float Unused1 <comment="Never read by the game.">;
+    float ChakraDrain;
+    float ChakraGain;
+    float ChakraUse <comment="Chakra cost multiplier.">;
+    float SupportGauge;
+    float StormGauge <comment="Storm / team gauge.">;
+    float GuardBreak;
+    float SubstitutionGauge;
+    int16 ProjectileResist;
+    int16 AutoDodge;
+    int16 Seal;
+    int16 Sleep;
+    int16 Stun;
+    TConditionColor ColorEffect <comment="Glow on the character. 1 fades from max opacity to 0, 2 pulses between min and max, 3 fades in up to max.">;
+    TConditionRgb Color;
+    float MaxOpacity <comment="Starting and highest opacity (0-1).">;
+    float OpacityStep <comment="Opacity change per frame.">;
+    float Unused2 <comment="Never read by the game.">;
+    float MinOpacity <comment="Lowest opacity when the glow pulses (type 2).">;
+} TConditionPrm <read=ReadConditionPrm, optimize=false>;
+
+string ReadConditionPrm(TConditionPrm &e)
+{
+    local string s;
+    SPrintf(s, "%s", e.ConditionName);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
     BigEndian();
-    uint Size;
-
+    uint32 Size <comment="Bytes after this big-endian size field.">;
     LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Count;
+    if (Count > 0)
+        TConditionPrm Condition[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()] <comment="Unused bytes after the last entry.">;
+} conditionprm <optimize=false>;
 
-    uint count;
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+conditionprm ConditionPrm;
+#endif
 
-    local int i;
-
-    for (i=0; i<count; i++)
-    {
-        struct
-        {
-            char ConditionName[64];
-
-            int Duration;
-            float AttackModifier;
-            float DefenseModifier;
-            float SpeedModifier;
-            float SupportAttackModifier;
-            float LifeRecovery;
-            float LifeDrain;
-            float ChakraRecoverySpeed;
-            float EnemyChakraLimit;
-            float ChakraRecoveryPoints;
-            float EnemyChakraShave;
-            float ChakraDrain;
-            float ChakraRegeneration;
-            float ChakraConsumption;
-            float SupportFillRate;
-            float StormGaugeFillRate;
-            float GuardDamageModifier;
-            float SubtitutionFillRate;
-            short PROJ_THROUGH;
-            short AutomaticSubtitution;
-            short ChakraSeal;
-            short Sleep;
-            short Stun;
-            short EffectFlag;
-
-            struct{
-                float R;
-                float G;
-                float B;
-            }ColorRGB <read= Str("(R%f, G%f, B%f)", R, G, B)>;
-            float Opacity;
-            float EffectInterval;
-            float unk23;
-            float unk24;
-            /*
-            if (unk23 > 0)
-            {
-                Printf(Str("value = %d in %s (%d)\n",unk23, ConditionName, i));
-            }*/
-        }Condition <read = ConditionName>;
-    }
-}conditionprm;
+#endif // CC2_CONDITIONPRM_BT

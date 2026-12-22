@@ -1,0 +1,54 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: staFadeParam.bt
+// Purpose: staFadeParam: scene fades.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x10.
+#ifndef CC2_STAFADEPARAM_BT
+#define CC2_STAFADEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString SceneId;
+    int32 Param_08;
+    int32 Unused_0C <comment="0 in every stock file.">;
+} TStaFadeParam <read=Read_TStaFadeParam, optimize=false>;
+
+string Read_TStaFadeParam(TStaFadeParam &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.SceneId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TStaFadeParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} staFadeParam <optimize=false>;
+
+#ifndef XFBIN
+staFadeParam StaFadeParamData;
+#endif
+
+#endif

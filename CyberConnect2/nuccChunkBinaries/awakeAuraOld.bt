@@ -1,0 +1,46 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: awakeAuraOld.bt
+// Purpose: awakeAura: awakening auras in the games before Storm 4.
+//------------------------------------------------
+// Seen in: Storm 3, Revolution. Record size 0x10C.
+#ifndef CC2_AWAKEAURAOLD_BT
+#define CC2_AWAKEAURAOLD_BT
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    char Characode[8];
+    char SkillFile[64];
+    char EffectName[64];
+    char MainBone[64];
+    char SecondBone[64];
+    int32 Placement;
+    Assert(FTell() == EntryStart + 0x10C, "Wrong record size");
+} TAwakeAuraOld <read=Read_TAwakeAuraOld, optimize=false>;
+
+string Read_TAwakeAuraOld(TAwakeAuraOld &e)
+{
+    local string s;
+    SPrintf(s, "%s: %s", e.Characode, e.EffectName);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0)
+        TAwakeAuraOld Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} awakeAuraOld <optimize=false>;
+
+#ifndef XFBIN
+awakeAuraOld AwakeAuraOldData;
+#endif
+
+#endif

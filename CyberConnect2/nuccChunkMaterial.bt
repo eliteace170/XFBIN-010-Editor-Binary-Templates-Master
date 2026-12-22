@@ -3,57 +3,131 @@
 //
 //      File: nuccChunkMaterial.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkMaterial data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - All fields traced to the shader parameters; Field03/22/24 named
 //------------------------------------------------
 
 #include "/../include.h"
 
+// Shader constant names below come from the Storm 4 shader file nuccMaterial_dx11.nsh.
+// nuccMaterial::SetShaderParam (NX 0x710110C68C, S4 0x140A2D3A0) fills them:
+//   g_uvOffset0..3 = UV0..UV3, g_blendRate.xy = BlendRate/BlendType,
+//   g_commonParam.x = Alpha / 255, g_commonParam.w = Glare,
+//   g_uvOffset2.x = FallOff when flag 0x20 is set, outline ID = OutlineID / 255.
+// nuccModel::Draw (NX 0x710110F058, S4 0x140A440D0) overwrites OutlineID with NU_outlineID * 255 first.
+string NuccMaterialFlagNames(u32& flags)
+{
+    local string s = "Which optional values are stored below:";
+    if (flags == 0) return "0 = no optional values stored; every material value uses its default";
+    if (flags & 0x01) s += " UV0(1)";
+    if (flags & 0x02) s += " UV1(2)";
+    if (flags & 0x04) s += " UV2(4)";
+    if (flags & 0x08) s += " UV3(8)";
+    if (flags & 0x10) s += " BlendRates(10)";
+    if (flags & 0x20) s += " FallOff(20)";
+    if (flags & 0x40) s += " OutlineID(40)";
+    if (flags & 0x80) s += " ConnectionsValue(80)";
+    if (flags & 0xFFFFFF00) s += " + bits the game ignores";
+    return s;
+}
+
+string NuccMaterialShaderName(u32& shaderType)
+{
+    switch (shaderType)
+    {
+        case 1:   return ". Goes with NUD ShaderID 0xF000";
+        case 2:   return ". Goes with NUD ShaderID 0x2F000";
+        case 3:   return ". Goes with NUD ShaderID 0xF001 or 0xEFFF, the outline pass drawn over the first pass";
+        case 5:   return ". Goes with NUD ShaderID 0x1F002";
+        case 7:   return ". Goes with NUD ShaderID 0x3F002";
+        case 9:   return ". Goes with NUD ShaderID 0x5F002";
+        case 13:  return ". Goes with NUD ShaderID 0x1F003";
+        case 15:  return ". Goes with NUD ShaderID 0x3F003";
+        case 17:  return ". Goes with NUD ShaderID 0x5F003";
+        case 19:  return ". Goes with NUD ShaderID 0x7F003";
+        case 39:  return ". Goes with NUD ShaderID 0x1F007";
+        case 40:  return ". Goes with NUD ShaderID 0x3F007";
+        case 43:  return ". Goes with NUD ShaderID 0x1F008";
+        case 44:  return ". Goes with NUD ShaderID 0x3F008";
+        case 45:  return ". Goes with NUD ShaderID 0x3F009, screen distortion";
+        case 47:  return ". Goes with NUD ShaderID 0xE000 or 0xE001";
+        case 48:  return ". Goes with NUD ShaderID 0xF00A";
+        case 49:  return ". Goes with NUD ShaderID 0x2F00A";
+        case 53:  return ". Goes with NUD ShaderID 0x1F00D";
+        case 55:  return ". Goes with NUD ShaderID 0x5F00D";
+        case 61:  return ". Goes with NUD ShaderID 0x1F00F";
+        case 62:  return ". Goes with NUD ShaderID 0x3F00F";
+        case 65:  return ". Goes with NUD ShaderID 0x7F010";
+        case 77:  return ". Goes with NUD ShaderID 0x9F002";
+        case 78:  return ". Goes with NUD ShaderID 0xBF002";
+        case 81:  return ". Goes with NUD ShaderID 0x19F002";
+        case 82:  return ". Goes with NUD ShaderID 0x1BF002";
+        case 93:  return ". Goes with NUD ShaderID 0x9F007";
+        case 99:  return ". Goes with NUD ShaderID 0x19F007";
+        case 101: return ". Goes with NUD ShaderID 0x19F008";
+        case 103: return ". Goes with NUD ShaderID 0x19F00F";
+        case 104: return ". Goes with NUD ShaderID 0x1BF00F";
+        case 124: return ". Goes with NUD ShaderID 0x3F014";
+        case 126: return ". Goes with NUD ShaderID 0x3F015";
+    }
+    return "";
+}
+
+string NuccMaterialShaderHelp(u32& shaderType)
+{
+    return "Shader number from the exporter. Never read by the game: the ShaderID in the model's NUD decides" + NuccMaterialShaderName(shaderType);
+}
+
 typedef struct
 {
-    // NX nuccChunkMaterial::Parse 0x71010DF6C4: optional fields are presence bits.
-    u16 GroupCount;
+    // nuccChunkMaterial::Parse (NX 0x71010DF6C4, S4 0x140A82FC0). Optional values are presence bits.
+    // Defaults when a value is missing: Alpha 204, Glare 1, UV offsets 0, UV scales 1, the rest 0.
+    u16 GroupCount <comment="Number of draw passes (texture groups) below. 1 = normal; 2 = the mesh is drawn twice, for example with an outline.">;
     if ( parentof(this).Version >= 0x61 )
     {
-        u8 Alpha <comment="Converted to runtime opacity by multiplying by approximately 1/255.">;
-        u8 Field03 <comment="Read as part of the header; no semantic use confirmed here.">;
-        f32 Glare;
+        u8 Alpha <comment="Alpha cut-off, 0-255: pixels whose alpha is at or below this are not drawn. 0 = only hides fully transparent ones. Not the opacity.">;
+        u8 Unused03 <format=hex, comment="Never read by the game. Leftover memory from the exporter.">;
+        f32 Glare <comment="Glow (bloom) strength: 0 = no glow, 1 = full glow. Written to the glow buffer by the shaders.">;
     }
     if ( parentof(this).Version >= 0x63 )
-        u32 Flags <format=hex, comment="Presence mask: 01/02/04/08 UV blocks, 10 blend pair, 20 falloff, 40 outline.">;
+        u32 Flags <format=hex, comment=NuccMaterialFlagNames>;
     else
-        local u32 Flags = 0;
-    local u32 PageStartForRead = parentof(parentof(this)).pageStart;
+        local u32 Flags <hidden=true> = 0;
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(this)).pageStart;
 
     struct
     {
-        if ( Flags & 0x01 ) { f32 UV0[4]; }
-        if ( Flags & 0x02 ) { f32 UV1[4]; }
-        if ( Flags & 0x04 ) { f32 UV2[4]; }
-        if ( Flags & 0x08 ) { f32 UV3[4]; }
+        if ( Flags & 0x01 ) { f32 UV0[4] <comment="First texture's UVs: move U, move V, scale U, scale V (0,0,1,1 = unchanged). In distortion shaders: noise movement and mask movement.">; }
+        if ( Flags & 0x02 ) { f32 UV1[4] <comment="Second texture's UVs: move U, move V, scale U, scale V. In distortion shaders the third value is the distortion strength.">; }
+        if ( Flags & 0x04 ) { f32 UV2[4] <comment="[0] row (V) of the toon ramp texture, 0-1. [1] not used by most shaders. [2],[3] scroll speed U,V of the 1st screen overlay, in 0.1 tiles/s.">; }
+        if ( Flags & 0x08 ) { f32 UV3[4] <comment="[0],[1] strength of the 1st and 2nd screen overlay texture, 0-1. [2],[3] scroll speed U,V of the 2nd screen overlay, in 0.1 tiles/s.">; }
         if ( Flags & 0x10 )
         {
-            f32 BlendRate;
-            f32 BlendType;
+            f32 BlendRate <comment="First blend amount, 0-1: how strongly the two textures are mixed. The exact formula depends on the shader's blend mode.">;
+            f32 BlendType <comment="Second blend amount, 0-1 (g_blendRate.y), despite its name NOT a blend mode. Strength of the second texture in the multiply modes.">;
         }
-        if ( Flags & 0x20 ) { f32 FallOff; }
-        if ( Flags & 0x40 ) { f32 OutlineID; }
-    } Floats;
+        if ( Flags & 0x20 ) { f32 FallOff <comment="Row (V, 0-1) of the falloff ramp texture used for edge fading or rim effects. Replaces UV2[0].">; }
+        if ( Flags & 0x40 ) { f32 OutlineID <comment="Outline group number, 0-255. No effect on models: they overwrite it with NU_outlineID from the NUD. Only used by primitive batches and similar.">; }
+        if ( Flags & 0x80 ) { f32 ConnectionsValue <comment="Unknown: only Connections reads this value, and material curve 22 animates it. Never stored in any file checked.">; }
+    } Floats <comment="Optional shader values. Only those switched on in Flags are stored. Animations can change them while playing.">;
 
-    local u32 i, j;
+    local u32 i <hidden=true>;
+    local u32 j <hidden=true>;
     for ( i = 0; i < GroupCount; i++ )
     {
         struct
         {
-            u16 TextureCount;
-            u16 Field22 <comment="Read in the eight-byte group header; meaning unverified.">;
-            u32 Field24 <comment="Endian-converted by Parse, but no use established in that method.">;
+            u16 TextureCount <comment="Number of textures in this pass. Must match TextureCount of the NUD material in the model.">;
+            u16 Unused22 <format=hex, comment="Never read by the game. Leftover memory from the exporter.">;
+            u32 ShaderType <comment=NuccMaterialShaderHelp>;
     
-            struct TXfbinChunkIndexU32 TextureChunkIndices(PageStartForRead)[TextureCount];
+            if ( TextureCount )
+                struct TXfbinChunkIndexU32 TextureChunkIndices(PageStartForRead)[TextureCount] <comment="Page-local chunk slots of the textures, in shader order: main texture first, then second texture or toon ramp, and so on.">;
     
-            if ( exists( Xfbin ) )
+            if ( TextureCount && exists( Xfbin ) )
             {
                 struct
                 {
@@ -65,12 +139,21 @@ typedef struct
                                 TextureChunkIndices[j].Index,
                                 parentof(parentof(parentof(parentof(this)))).pageStart
                             )] ) );
-                            struct TChunkMap ChunkMap;
+                            struct TChunkMap ChunkMap <comment="Table entry of the texture chunk in the same position above.">;
                         }
                     }
                     FPop();
-                } TextureChunks;
+                } TextureChunks <comment="Viewer helper, not part of this chunk: shows the name and path of each texture listed above.">;
             }
-        } TextureGroup;
+        } TextureGroup <comment="One draw pass. Pass 1 belongs to the mesh's first NUD material, pass 2 to its second.">;
     }
-} TNuccMaterial <optimize=false>;
+} TNuccMaterial <optimize=false, read=ReadTNuccMaterial>;
+
+string ReadTNuccMaterial(TNuccMaterial& value)
+{
+    local string str;
+    SPrintf(str, "%d pass(es)", value.GroupCount);
+    if (exists(value.Glare))
+        SPrintf(str, "%d pass(es), alpha cut-off %d, glare %.3f", value.GroupCount, value.Alpha, value.Glare);
+    return str;
+}

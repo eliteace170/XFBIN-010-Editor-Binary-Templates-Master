@@ -1,0 +1,273 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: fcurve.bt
+// Purpose: .fcv screen effect curves: *_glare, *_colorfilter_directional, *_colorfilter_radial,
+//          *_bcadjustments, *_blur, *_softfocus, *_dof, *_fog and every other FCURVE_TYPE.
+//------------------------------------------------
+// These chunks are comma-separated text:
+//   FCURVE_TYPE_x,  FCURVE_INTERPOLATION_x,  optional ver_N,  key count,
+//   then one line per key: frame (30 per second) and the values of that type.
+// Each value is shown under its column name and can be edited as text. A new value must
+// have the same number of characters, or the size fields of the chunk no longer match.
+// The game never reads text past the key count, or values past the last known column.
+//
+// S4 readers: type table 14155EA50, nuccFCurveBase::Parse 140A98D20, one ParseParam per type.
+// Column names come from the setters called in nuccFCurveSceneEffect::Enable (140852E84).
+// COLOR_PARAFFIN columns are written in Japanese in a stock file. ParamN = meaning not
+// identified. FISHEYE CenterX/CenterY/Strength and SUNSHAFTS Strength are inferred.
+// OUTLINEGLARE and STEREOSCOPIC are parsed, but the scene effect code never applies them.
+#ifndef FCURVE_BT
+#define FCURVE_BT
+
+int FcvTypeId(string name)
+{
+    if (name == "FCURVE_TYPE_DOF") return 0;
+    if (name == "FCURVE_TYPE_BLUR") return 1;
+    if (name == "FCURVE_TYPE_SOFTFOCUS") return 2;
+    if (name == "FCURVE_TYPE_OMB") return 3;
+    if (name == "FCURVE_TYPE_GLARE") return 4;
+    if (name == "FCURVE_TYPE_SHADOW") return 5;
+    if (name == "FCURVE_TYPE_SHADOW_DISTANCE") return 6;
+    if (name == "FCURVE_TYPE_SHADOW_DIRECTION") return 7;
+    if (name == "FCURVE_TYPE_BRIGHT_RATE") return 8;
+    if (name == "FCURVE_TYPE_PAD_VIBRATION") return 9;
+    if (name == "FCURVE_TYPE_COLOR_CONVERT") return 10;
+    if (name == "FCURVE_TYPE_FOG") return 11;
+    if (name == "FCURVE_TYPE_ANTIALIAS") return 12;
+    if (name == "FCURVE_TYPE_COLOR_FILTER_RADIAL") return 13;
+    if (name == "FCURVE_TYPE_COLOR_FILTER_DIRECTIONAL") return 14;
+    if (name == "FCURVE_TYPE_COLOR_FILTER_NOISE") return 15;
+    if (name == "FCURVE_TYPE_STEREOSCOPIC") return 16;
+    if (name == "FCURVE_TYPE_OUTLINEGLARE") return 17;
+    if (name == "FCURVE_TYPE_OUTLINEGLARE2") return 18;
+    if (name == "FCURVE_TYPE_SUNSHAFTS") return 19;
+    if (name == "FCURVE_TYPE_SUNSHAFTS_SUB") return 20;
+    if (name == "FCURVE_TYPE_OUTLINE") return 21;
+    if (name == "FCURVE_TYPE_BCADJUSTMENTS") return 22;
+    if (name == "FCURVE_TYPE_COLORMASK") return 23;
+    if (name == "FCURVE_TYPE_STEPCONV") return 24;
+    if (name == "FCURVE_TYPE_ZRANGE") return 25;
+    if (name == "FCURVE_TYPE_DLOUTLINE") return 26;
+    if (name == "FCURVE_TYPE_COLOR_PARAFFIN") return 27;
+    if (name == "FCURVE_TYPE_DIVIDE_SCREEN") return 28;
+    if (name == "FCURVE_TYPE_THERMAL") return 29;
+    if (name == "FCURVE_TYPE_THERMAL2") return 30;
+    if (name == "FCURVE_TYPE_THERMAL_DEFORM") return 31;
+    if (name == "FCURVE_TYPE_FRINGE") return 32;
+    if (name == "FCURVE_TYPE_FISHEYE") return 33;
+    if (name == "FCURVE_TYPE_COLOR_CORRECTION_HIGH") return 34;
+    if (name == "FCURVE_TYPE_COLOR_CORRECTION_MID") return 35;
+    if (name == "FCURVE_TYPE_COLOR_CORRECTION_LOW") return 36;
+    return -1;
+}
+
+string FcvColumns(int type)
+{
+    switch (type)
+    {
+        case 0: return "FocusDistance,Near,Far,Blur,NoEdgeBlur";
+        case 1: return "Mode,X,Y,Param4,Param5,Param6";
+        case 2: return "Amount";
+        case 3: return "Enable";
+        case 4: return "GlareParam1,GlareParam2,GlareStrength";
+        case 5: return "Enable,R,G,B,A";
+        case 6: return "Param1,Param2,Param3,Param4";
+        case 7: return "X,Y,Z";
+        case 8: return "BrightRate";
+        case 9: return "Param1,Param2,Param3";
+        case 10: return "Mode,Blend,Param3,Param4";
+        case 11: return "R,G,B,A,Near,Far,Amount";
+        case 12: return "Amount";
+        case 13: return "CenterX,CenterY,Color1_R,Color1_G,Color1_B,Color1_A,Color2_R,Color2_G,Color2_B,Color2_A,Color3_R,Color3_G,Color3_B,Color3_A,ScaleX,ScaleY,MiddlePosition,BlendType";
+        case 14: return "DirectionX,DirectionY,Color1_R,Color1_G,Color1_B,Color1_A,Color2_R,Color2_G,Color2_B,Color2_A,Color3_R,Color3_G,Color3_B,Color3_A,MiddlePosition,BlendType";
+        case 15: return "R,G,B,A";
+        case 16: return "Param1,Param2,Param3";
+        case 17: return "Param1,Param2";
+        case 18: return "Enable,Strength";
+        case 19: return "Near,Far,Strength,PositionX,PositionY,PositionZ,R,G,B,A,BlurWidth,Falloff";
+        case 20: return "Near,Far,Strength,PositionX,PositionY,PositionZ,R,G,B,A,BlurWidth,Falloff";
+        case 21: return "Width,R,G,B,A";
+        case 22: return "Brightness,Contrast";
+        case 23: return "R,G,B,A,Threshold,Power";
+        case 24: return "RangeMin,RangeMax,Color1_R,Color1_G,Color1_B,Color1_A,Color2_R,Color2_G,Color2_B,Color2_A";
+        case 25: return "Near,Far";
+        case 26: return "Param1,Param2";
+        case 27: return "X,Y,FalloffStart,FalloffEnd,Color1_R,Color1_G,Color1_B,Color1_A,Color2_R,Color2_G,Color2_B,Color2_A";
+        case 28: return "Enable,Pattern";
+        case 29: return "Enable,Param1,Param2,Param3,Param4,Param5,Param6,Param7,Param8,Param9,Param10";
+        case 30: return "Enable,Param1,Param2,Param3,Param4,Param5,Param6,Param7,Param8,Param9,Param10,Param11,Param12";
+        case 31: return "Enable,Param1,Param2,Param3,Param4,Param5";
+        case 32: return "Enable,Param1,Param2";
+        case 33: return "Enable,CenterX,CenterY,Strength,Param4";
+        case 34: return "Enable,Set1_X,Set1_Y,Set1_Z,Set1_W,Set2_X,Set2_Y,Set2_Z,Set2_W,Set3_X,Set3_Y,Set3_Z,Set3_W";
+        case 35: return "Enable,Set1_X,Set1_Y,Set1_Z,Set1_W,Set2_X,Set2_Y,Set2_Z,Set2_W,Set3_X,Set3_Y,Set3_Z,Set3_W";
+        case 36: return "Enable,Set1_X,Set1_Y,Set1_Z,Set1_W,Set2_X,Set2_Y,Set2_Z,Set2_W,Set3_X,Set3_Y,Set3_Z,Set3_W";
+    }
+    return "";
+}
+
+// column 0 is the frame
+string FcvColumnName(int type, int version, int column)
+{
+    local string list = FcvColumns(type);
+    local string s;
+    local int i;
+    local int pos;
+    if (column == 0) return "Frame";
+    if (type == 28 && column > 2)
+    {
+        if (version > 0) SPrintf(s, "SplitPercent%d", column - 2);
+        else SPrintf(s, "NotRead%d", column);
+        return s;
+    }
+    for (i = 1; i < column && Strlen(list) > 0; i++)
+    {
+        pos = Strchr(list, ',');
+        if (pos < 0) list = "";
+        else list = SubStr(list, pos + 1);
+    }
+    pos = Strchr(list, ',');
+    if (pos >= 0) list = SubStr(list, 0, pos);
+    if (Strlen(list) > 0) return list;
+    SPrintf(s, "NotRead%d", column);
+    return s;
+}
+
+string FcvValueNote(int type, int column, string text)
+{
+    local double v = Atof(text);
+    if (column != 1) return "";
+    if (type == 1)
+    {
+        if (v < 0.5) return " (radial, X/Y = screen position in percent)";
+        if (v < 1.5) return " (directional)";
+        return " (move)";
+    }
+    if (type == 10)
+    {
+        if (v < 0) return " (off)";
+        if (v <= 0.5) return " (gray)";
+        if (v <= 1.5) return " (negative)";
+        if (v <= 2.5) return " (negative gray)";
+        if (v <= 3.5) return " (mono)";
+        return " (negative mono)";
+    }
+    return "";
+}
+
+int FcvIsLineEnd(int64 pos, int64 end)
+{
+    if (pos >= end) return true;
+    return ReadUByte(pos) == 13 || ReadUByte(pos) == 10 || ReadUByte(pos) == 0;
+}
+
+// Moves past spaces, commas and, when lines is true, line breaks.
+void FcvSkip(int64 end, int lines)
+{
+    local int64 pos = FTell();
+    local ubyte c;
+    while (pos < end)
+    {
+        c = ReadUByte(pos);
+        if (c == ' ' || c == ',' || c == 9 || (lines && (c == 13 || c == 10))) pos++;
+        else break;
+    }
+    FSeek(pos);
+}
+
+int FcvWordLength(int64 end)
+{
+    local int64 pos = FTell();
+    while (!FcvIsLineEnd(pos, end) && ReadUByte(pos) != ',') pos++;
+    return pos - FTell();
+}
+
+int FcvLineLength(int64 end)
+{
+    local int64 pos = FTell();
+    while (!FcvIsLineEnd(pos, end)) pos++;
+    return pos - FTell();
+}
+
+typedef struct (int type, int version, int column, int length)
+{
+    local string Label <hidden=true> = FcvColumnName(type, version, column);
+    local string Shown <hidden=true>;
+    char Text[length];
+    Shown = Text;
+    Shown += FcvValueNote(type, column, Shown);
+} TFcvValue <name=this.Label, read=this.Shown>;
+
+typedef struct (int type, int version, int64 end)
+{
+    local int column <hidden=true> = 0;
+    local int length <hidden=true>;
+    local int64 lineStart <hidden=true> = FTell();
+    local int64 lineEnd <hidden=true> = lineStart + FcvLineLength(end);
+    local string Line <hidden=true> = ReadString(lineStart, lineEnd - lineStart);
+    local ubyte first <hidden=true> = ReadUByte(lineStart);
+    if ((first >= '0' && first <= '9') || first == '-' || first == '+' || first == '.')
+    {
+        while (FTell() < lineEnd)
+        {
+            length = FcvWordLength(lineEnd);
+            if (length > 0) TFcvValue Value(type, version, column, length);
+            column++;
+            FcvSkip(lineEnd, false);
+        }
+    }
+    else
+        char NotAKey[lineEnd - lineStart] <comment="Comment line. The game still counts it as a key.">;
+    FSeek(lineEnd);
+} TFcvKey <read=this.Line, optimize=false>;
+
+typedef struct (int64 end)
+{
+    local int Type <hidden=true>;
+    local int Version <hidden=true> = 0;
+    local int Count <hidden=true> = 0;
+    local int k <hidden=true>;
+    local string Label <hidden=true>;
+
+    char TypeName[FcvWordLength(end)];
+    Label = TypeName;
+    Type = FcvTypeId(Label);
+    FcvSkip(end, true);
+    if (FTell() < end) char Interpolation[FcvWordLength(end)] <comment="LINEAR blends between keys; CONSTRAINT holds each key until the next.">;
+    FcvSkip(end, true);
+    if (FTell() + 4 < end && ReadString(FTell(), 4) == "ver_")
+    {
+        char VersionText[FcvWordLength(end)] <comment="Only DIVIDE_SCREEN uses it: ver_1 adds the split positions.">;
+        Version = Atoi(SubStr(VersionText, 4));
+        FcvSkip(end, true);
+    }
+    if (FTell() < end)
+    {
+        char KeyCount[FcvWordLength(end)];
+        Count = Atoi(KeyCount);
+        FcvSkip(end, true);
+    }
+    for (k = 0; k < Count && FTell() < end; k++)
+    {
+        TFcvKey Key(Type, Version, end);
+        FcvSkip(end, true);
+    }
+    if (FTell() < end) char TextNotRead[end - FTell()] <comment="Past the key count: never read by the game.">;
+} TFcvCurve <read=this.Label, optimize=false>;
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes of text after this big-endian size field.">;
+    LittleEndian();
+    TFcvCurve Curve(FTell() + Size);
+} fcurve <optimize=false>;
+
+#ifndef XFBIN
+// Extracted payload, with or without the 4-byte size field.
+if (ReadString(0, 7) == "FCURVE_")
+    TFcvCurve Curve(FileSize());
+else
+    fcurve FCurve;
+#endif
+#endif

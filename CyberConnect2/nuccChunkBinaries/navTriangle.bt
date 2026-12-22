@@ -1,0 +1,83 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: navTriangle.bt
+// Purpose: navTriangle: older walk area mesh (.nav).
+//------------------------------------------------
+// Seen in: Storm 4. Big-endian. Triangles, a table with the next triangle on the way from
+// each triangle to every other one, and a grid that lists the triangles in each cell.
+#ifndef CC2_NAVTRIANGLE_BT
+#define CC2_NAVTRIANGLE_BT
+
+typedef struct { float X; float Y; float Z; } TNavPoint <read=ReadNavPoint>;
+string ReadNavPoint(TNavPoint &p)
+{
+    local string s;
+    SPrintf(s, "%g, %g, %g", p.X, p.Y, p.Z);
+    return s;
+}
+
+typedef struct
+{
+    TNavPoint Center;
+    int32 Neighbor[3] <comment="Triangle numbers, -1 = edge of the area">;
+    float NeighborCost[3];
+    TNavPoint Corner[3];
+    TNavPoint Normal;
+    float Param_54;
+} TNavTriangle <read=ReadNavTriangle>;
+string ReadNavTriangle(TNavTriangle &t) { return ReadNavPoint(t.Center); }
+
+typedef struct (int n) { int32 Next[n]; } TNavRoute <optimize=false>;
+typedef struct (int n) { if (n > 0) int32 Triangle[n]; } TNavCell <optimize=false>;
+
+int NavTriangleCheck(int64 pos, int64 size)
+{
+    local int64 n;
+    local int64 grid;
+    local uint cell = 0x42C80000; // 100.0, the cell size
+    local int big = IsBigEndian();
+    local int ok = 0;
+    BigEndian();
+    if (size >= 120)
+    {
+        n = ReadUInt(pos);
+        grid = pos + 4 + 88 * n + 4 * n * n;
+        if (n > 0 && n < 4096 && grid + 24 <= pos + size)
+            ok = ReadUInt(grid + 8) == cell && ReadUInt(grid + 12) == cell;
+    }
+    if (!big) LittleEndian();
+    return ok;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    uint32 TriangleCount;
+    if (TriangleCount > 0)
+    {
+        TNavTriangle Triangles[TriangleCount];
+        int32 NextTriangle[TriangleCount * TriangleCount] <comment="[from * TriangleCount + to]">;
+    }
+    float GridX;
+    float GridY;
+    float CellWidth;
+    float CellHeight;
+    int32 Columns;
+    int32 Rows;
+    if (Columns > 0 && Rows > 0)
+    {
+        int32 CellTriangleCount[Columns * Rows];
+        local int c <hidden=true>;
+        for (c = 0; c < Columns * Rows; c++) TNavCell Cell(CellTriangleCount[c]);
+    }
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} navTriangle <optimize=false>;
+
+#ifndef XFBIN
+navTriangle NavTriangleData;
+#endif
+
+#endif

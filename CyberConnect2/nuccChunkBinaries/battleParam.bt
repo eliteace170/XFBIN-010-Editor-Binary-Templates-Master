@@ -1,0 +1,259 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: battleParam.bt
+// Purpose: battleParam: story, survival and league battle setups. Record size 0x110 (Storm 4) or 0x118 (Connections).
+// S4 loader: 14047F248 ccAdvBattleParamManager::CreateParam. It resolves every pointer named here.
+// UnknownNN fields have no established meaning (NN = offset).
+//------------------------------------------------
+#ifndef CC2_BATTLEPARAM_BT
+#define CC2_BATTLEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 PlayerSettingId <comment="-1 = none.">;
+    int32 Jutsu <comment="-1 = default.">;
+    int32 Ultimate <comment="-1 = default.">;
+    TBinBool DisableTrueAwakening;
+    TBinBool AlternateTexture;
+    TBinBool Unknown14;
+    TBinBool Unknown18;
+    TBinBool ArmorBreakModel;
+    TBinBool Unknown20;
+    TBinBool AwakenedFromStart;
+    TBinString Text[4] <optimize=false, comment="Resolved by the loader; empty in the stock files.">;
+    int32 Unknown48[4];
+} TBattlePlayer <optimize=false>;
+
+typedef struct
+{
+    int32 PlayerSettingId <comment="-1 = none.">;
+    int32 Jutsu <comment="-1 = default.">;
+    int32 Ultimate <comment="-1 = default.">;
+    TBinBool DisableTrueAwakening;
+    TBinBool AlternateTexture;
+    TBinBool Unknown14;
+    TBinBool DisableArmorBreak1;
+    TBinBool Unknown1C;
+    TBinBool DisableArmorBreak2;
+    TBinBool AwakenedFromStart;
+} TBattlePlayerSupport <optimize=false>;
+
+typedef struct
+{
+    int32 PlayerSettingId <comment="-1 = none.">;
+    int32 Jutsu <comment="-1 = default.">;
+    int32 Ultimate <comment="-1 = default.">;
+    int32 Unknown0C;
+    TBinBool DisableTrueAwakening;
+    TBinBool AlternateTexture;
+    int32 Unknown18;
+    TBinBool Unknown1C;
+    TBinBool ArmorBreakModel;
+    TBinBool DisableSubstitution;
+    TBinBool AwakenedFromStart;
+    int32 Level;
+    TBinString Text[4] <optimize=false, comment="Resolved by the loader; empty in the stock files.">;
+    int32 Unknown50[4];
+} TBattleEnemy <optimize=false>;
+
+typedef struct
+{
+    int32 PlayerSettingId <comment="-1 = none.">;
+    int32 Jutsu <comment="-1 = default.">;
+    int32 Ultimate <comment="-1 = default.">;
+    TBinBool DisableTrueAwakening;
+    int32 Unknown10;
+    TBinBool AlternateTexture;
+    TBinBool Unknown18;
+    TBinBool DisableArmorBreak1;
+    TBinBool DisableSubstitution;
+    TBinBool DisableArmorBreak2;
+    TBinBool AwakenedFromStart;
+} TBattleEnemySupport <optimize=false>;
+
+typedef struct
+{
+    int32 Value;
+    uint32 Padding;
+    TBinString Material[8] <optimize=false, comment="Costume materials (or other items) given as the reward.">;
+    int32 MaterialValue[8] <comment="One value per material.">;
+    TBinString Text[5] <optimize=false, comment="Resolved by the loader; empty in the stock files.">;
+    int32 Unknown90[6];
+} TBattleReward <optimize=false>;
+
+typedef struct
+{
+    TBinString BattleId;
+    TBinString DescriptionMessageId;
+    int32 Unknown10;
+    int32 Timer;
+    int32 GameOverState;
+    uint32 Padding1C;
+    TBinString StageId;
+    int64 Unknown28;
+    int64 CostumeSectionOffset <format=hex, comment="Relative to this field.">;
+    TBinString Condition[14] <optimize=false>;
+    int64 PlayerOffset <format=hex>;
+    int64 PlayerSupport1Offset <format=hex>;
+    int64 PlayerSupport2Offset <format=hex>;
+    int64 EnemyOffset <format=hex>;
+    int64 EnemySupport1Offset <format=hex>;
+    int64 EnemySupport2Offset <format=hex>;
+    TBinBool AlternateWinPlayer;
+    TBinBool AlternateWinSupport1;
+    TBinBool AlternateWinSupport2;
+    uint32 PaddingE4;
+    TBinString WinQuotePlayer;
+    TBinString WinQuoteSupport1;
+    TBinString WinQuoteSupport2;
+    int32 Bgm;
+    int32 BattleCondition;
+    int64 Unknown108;
+    if (CostumeSectionOffset != 0)
+    {
+        FSeek(startof(CostumeSectionOffset) + CostumeSectionOffset);
+        TBattleReward CostumeSection;
+    }
+    if (PlayerOffset != 0)
+    {
+        FSeek(startof(PlayerOffset) + PlayerOffset);
+        TBattlePlayer Player;
+    }
+    if (PlayerSupport1Offset != 0)
+    {
+        FSeek(startof(PlayerSupport1Offset) + PlayerSupport1Offset);
+        TBattlePlayerSupport PlayerSupport1;
+    }
+    if (PlayerSupport2Offset != 0)
+    {
+        FSeek(startof(PlayerSupport2Offset) + PlayerSupport2Offset);
+        TBattlePlayerSupport PlayerSupport2;
+    }
+    if (EnemyOffset != 0)
+    {
+        FSeek(startof(EnemyOffset) + EnemyOffset);
+        TBattleEnemy Enemy;
+    }
+    if (EnemySupport1Offset != 0)
+    {
+        FSeek(startof(EnemySupport1Offset) + EnemySupport1Offset);
+        TBattleEnemySupport EnemySupport1;
+    }
+    if (EnemySupport2Offset != 0)
+    {
+        FSeek(startof(EnemySupport2Offset) + EnemySupport2Offset);
+        TBattleEnemySupport EnemySupport2;
+    }
+    FSeek(startof(this) + 0x110);
+} TBattleParam <read=ReadBattleParam, optimize=false>;
+
+string ReadBattleParam(TBattleParam &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.BattleId));
+    return s;
+}
+
+typedef struct
+{
+    TBinString BattleId;
+    int64 ConnectionsValue <comment="Connections only. Purpose not established.">;
+    TBinString DescriptionMessageId;
+    int32 Unknown10;
+    int32 Timer;
+    int32 GameOverState;
+    uint32 Padding1C;
+    TBinString StageId;
+    int64 Unknown28;
+    int64 CostumeSectionOffset <format=hex, comment="Relative to this field.">;
+    TBinString Condition[14] <optimize=false>;
+    int64 PlayerOffset <format=hex>;
+    int64 PlayerSupport1Offset <format=hex>;
+    int64 PlayerSupport2Offset <format=hex>;
+    int64 EnemyOffset <format=hex>;
+    int64 EnemySupport1Offset <format=hex>;
+    int64 EnemySupport2Offset <format=hex>;
+    TBinBool AlternateWinPlayer;
+    TBinBool AlternateWinSupport1;
+    TBinBool AlternateWinSupport2;
+    uint32 PaddingE4;
+    TBinString WinQuotePlayer;
+    TBinString WinQuoteSupport1;
+    TBinString WinQuoteSupport2;
+    int32 Bgm;
+    int32 BattleCondition;
+    int64 Unknown108;
+    if (CostumeSectionOffset != 0)
+    {
+        FSeek(startof(CostumeSectionOffset) + CostumeSectionOffset);
+        TBattleReward CostumeSection;
+    }
+    if (PlayerOffset != 0)
+    {
+        FSeek(startof(PlayerOffset) + PlayerOffset);
+        TBattlePlayer Player;
+    }
+    if (PlayerSupport1Offset != 0)
+    {
+        FSeek(startof(PlayerSupport1Offset) + PlayerSupport1Offset);
+        TBattlePlayerSupport PlayerSupport1;
+    }
+    if (PlayerSupport2Offset != 0)
+    {
+        FSeek(startof(PlayerSupport2Offset) + PlayerSupport2Offset);
+        TBattlePlayerSupport PlayerSupport2;
+    }
+    if (EnemyOffset != 0)
+    {
+        FSeek(startof(EnemyOffset) + EnemyOffset);
+        TBattleEnemy Enemy;
+    }
+    if (EnemySupport1Offset != 0)
+    {
+        FSeek(startof(EnemySupport1Offset) + EnemySupport1Offset);
+        TBattleEnemySupport EnemySupport1;
+    }
+    if (EnemySupport2Offset != 0)
+    {
+        FSeek(startof(EnemySupport2Offset) + EnemySupport2Offset);
+        TBattleEnemySupport EnemySupport2;
+    }
+    FSeek(startof(this) + 0x118);
+} TBattleParamConnections <read=ReadBattleParamConnections, optimize=false>;
+
+string ReadBattleParamConnections(TBattleParamConnections &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.BattleId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0 && BinStrideFits(FTell(), Count, 0x118, 0, PayloadEnd))
+        TBattleParamConnections Entries[Count] <optimize=false>;
+    else if (Count > 0)
+        TBattleParam Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} battleParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+battleParam Data;
+#endif
+
+#endif // CC2_BATTLEPARAM_BT

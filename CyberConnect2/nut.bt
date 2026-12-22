@@ -3,7 +3,7 @@
 //
 //      File: nut.bt
 //   Authors: SutandoTsukai181 (Based on Smash Forge implementation)
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: Parse Bandai Namco NUT texture files
 //  Category: 
 // File Mask: 
@@ -11,6 +11,8 @@
 //   History: 
 //   1.0 - Initial release
 //   1.1 - Runtime offset context and texture-record extent preservation
+//   1.2 - Format names, eXt/GIDX blocks and all fields explained; cubemap test
+//         follows the game (Caps2 not 0); mip levels padded to 16 bytes handled
 //------------------------------------------------
 
 
@@ -22,62 +24,137 @@
 local u32 nutColor = SetRandomBackColor();
 local u32 nutTexColor = SetRandomBackColor();
 
+// Layout checked against nuccEndianConvert_NUT (NX 0x7101118040, S4 0x140AA0600),
+// nuccNutPictureInfo::GetInfo (NX 0x7101117B64, S4 0x140AA0460) and
+// nummNutPictureParser::OnParseBinary (NX 0x7101083698).
+// Format numbers: table in nummNutPictureParser::ConvertmmTexture (S4 0x1409F2D20),
+// then the engine-to-DXGI table at S4 0x1412E1510.
+string NutPixelFormatName(u8& fmt)
+{
+    switch (fmt)
+    {
+        case 0:  return "DXT1 (BC1)";
+        case 1:  return "DXT3 (BC2)";
+        case 2:  return "DXT5 (BC3)";
+        case 5:  return "A8";
+        case 6:  return "ARGB1555";
+        case 7:  return "ARGB4444";
+        case 8:  return "RGB565";
+        case 9:  return "RG88";
+        case 11: return "R16";
+        case 12: return "ARGB1555";
+        case 13: return "ARGB1555";
+        case 14: return "ARGB8888";
+        case 15: return "RG1616";
+        case 16: return "R32 float";
+        case 17: return "ARGB8888";
+        case 18: return "RG1616 float";
+        case 19: return "RGBA16161616 float";
+        case 20: return "RGBA32323232 float";
+    }
+    return "unsupported format";
+}
+
+string NutPixelFormatHelp(u8& fmt)
+{
+    switch (fmt)
+    {
+        case 0:  return "0 = DXT1 / BC1: 8 bytes per 4x4 block, no alpha or on/off alpha";
+        case 1:  return "1 = DXT3 / BC2: 16 bytes per 4x4 block, coarse 4-bit alpha";
+        case 2:  return "2 = DXT5 / BC3: 16 bytes per 4x4 block, smooth alpha. The most common format";
+        case 5:  return "5 = A8: 1 byte per pixel, alpha only";
+        case 6:  return "6 = ARGB1555: 2 bytes per pixel, big-endian, on/off alpha";
+        case 7:  return "7 = ARGB4444: 2 bytes per pixel, big-endian";
+        case 8:  return "8 = RGB565: 2 bytes per pixel, big-endian, no alpha";
+        case 9:  return "9 = two 8-bit channels: 2 bytes per pixel";
+        case 11: return "11 = one 16-bit channel: 2 bytes per pixel, big-endian";
+        case 12: return "12 = ARGB1555, loaded the same as 6";
+        case 13: return "13 = ARGB1555, loaded the same as 6";
+        case 14: return "14 = ARGB8888: 4 bytes per pixel in the order A, R, G, B. Uncompressed";
+        case 15: return "15 = two 16-bit channels: 4 bytes per pixel, big-endian";
+        case 16: return "16 = one 32-bit float channel, big-endian";
+        case 17: return "17 = ARGB8888: 4 bytes per pixel in the order A, R, G, B. Loaded the same as 14";
+        case 18: return "18 = two 16-bit float channels, big-endian";
+        case 19: return "19 = four 16-bit float channels: 8 bytes per pixel, big-endian";
+        case 20: return "20 = four 32-bit float channels, big-endian";
+    }
+    return "The PC version has no pixel format for this number (valid: 0-2, 5-9, 11-20)";
+}
+
 typedef struct
 {
     SetBackColor(nutColor);
 
-    char Magic[4]; Assert( Magic == "NTP3" );
-    u16 Version;
+    char Magic[4] <comment="File type tag, always NTP3.">; Assert( Magic == "NTP3" );
+    u16 Version <format=hex, comment="Format version, 0x0100 in every CC2 file. The game does not check it.">;
 
-    u16 Count <comment="Texture-record count; each record advances by its own TotalSize.">;
-    u32 Padding[2] <hidden=true>;
+    u16 Count <comment="Number of images in this file. Several images are separate textures that share one name (for example the variants of a body or eye texture).">;
+    u32 Padding[2] <hidden=true, comment="Unused, skipped by the game.">;
 
-    struct TNutTexture NutTexture[Count];
-} TNut <optimize=false>;
+    struct TNutTexture NutTexture[Count] <optimize=false, comment="The images, one after another. Each starts TotalSize bytes after the previous one.">;
+} TNut <optimize=false, read=ReadTNut>;
+
+string ReadTNut(TNut& value)
+{
+    local string str;
+    SPrintf(str, "NTP3, %d image(s)", value.Count);
+    return str;
+}
 
 typedef struct
 {
     SetBackColor(nutTexColor);
 
-    local u64 startPosition = FTell();
+    local u64 startPosition <hidden=true> = FTell();
 
-    u32 TotalSize <comment="Complete texture-record byte size, including headers, data and padding.">;
-    u32 Field04 <hidden=true>;
+    u32 TotalSize <comment="Byte size of this whole image entry (header + data). The next image starts here plus TotalSize.">;
+    u32 Field04 <hidden=true, comment="Always 0, never read. Probably an unused palette size.">;
 
-    u32 DataSize <comment="Encoded image data size; decoding/swizzle depends on PixelFormat and platform.">;
-    u16 HeaderSize <comment="Texture header byte length; current detailed view follows the inline-data layout.">;
-    u16 Field0E <hidden=true>;
+    u32 DataSize <comment="Byte size of the pixel data: all mip levels and all cubemap faces together.">;
+    u16 HeaderSize <comment="Bytes from the start of this entry to the pixel data. 80, or more when there is a cubemap or mipmap size table.">;
+    u16 Field0E <hidden=true, comment="Always 0, never read. Probably an unused palette color count.">;
 
-    u8 Field10 <hidden=true>;
-    u8 MipmapCount <comment="Includes the largest image level; a size table follows when greater than one.">;
-    u8 Field12 <hidden=true>;
-    u8 PixelFormat;
+    u8 Field10 <hidden=true, comment="Always 0, never read.">;
+    u8 MipmapCount <comment="Number of mip levels, counting the full-size image. 1 = no mipmaps. Each level is half the width and height of the one before.">;
+    u8 Field12 <hidden=true, comment="Always 0, never read. Probably an unused palette type.">;
+    u8 PixelFormat <comment=NutPixelFormatHelp>;
 
-    u16 Width;
-    u16 Height;
+    u16 Width <comment="Width of the full-size image in pixels.">;
+    u16 Height <comment="Height of the full-size image in pixels.">;
 
-    u32 Field18 <hidden=true>;
-    u32 Caps2 <hidden=true>;
+    u32 Field18 <hidden=true, comment="Always 0, never read.">;
+    u32 Caps2 <format=hex, comment="Cubemap switch: 0 = normal 2D texture, anything else = cubemap with 6 faces (files use 0xFE00).">;
 
-    local bool isCubemap = false;
-    if ( (Caps2 & 0x200) == 0x200 )
+    // The game reads the switch as "not 0", not as the DDS cubemap bit 0x200.
+    local bool isCubemap <hidden=true> = false;
+    if ( Caps2 != 0 )
     {
         isCubemap = true;
     }
 
     // This is for versions < 0x0200 only
-    u32 Padding[4] <hidden=true>;
+    u32 ExtraDataOffset <hidden=true, comment="Extra bytes between the end of the header and the pixel data. The game adds it to HeaderSize; always 0.">;
+    u32 Padding[3] <hidden=true, comment="Unused, skipped by the game.">;
 
     if ( isCubemap )
     {
-        u32 CubemapSize1;
-        u32 CubemapSize2;
-        u32 Field38[2];
+        u32 CubemapSize1 <comment="Byte size of one cubemap face (largest mip level): DataSize / 6 when there are no mipmaps.">;
+        u32 CubemapSize2 <comment="Same value as CubemapSize1.">;
+        u32 Field38[2] <hidden=true, comment="Unused, skipped by the game.">;
     }
+
+    local int i <hidden=true>;
+    local int size <hidden=true>;
+    local u32 mipSizeSum <hidden=true> = 0;
+    local int mipPadding <hidden=true>;
 
     if ( MipmapCount > 1 ) 
     {
-        u32 MipmapSizes[MipmapCount];
+        u32 MipmapSizes[MipmapCount] <comment="Byte size of each mip level, largest first. For cubemaps each size covers all 6 faces. Normally rounded up to 16.">;
+        for (i = 0; i < MipmapCount; i++)
+        {
+            mipSizeSum += MipmapSizes[i];
+        }
     
         if ( ( FTell() - startPosition ) % 0x10 )
         {
@@ -85,16 +162,16 @@ typedef struct
         }
     }
 
-    FSkip( 0x10 );
+    char ExtMagic[4] <comment="Tag of the extension block, always eXt.">;
+    u32 ExtSize <comment="Size of the extension block including the GIDX part below: always 32.">;
+    u32 ExtDataSize <comment="Size of the GIDX part inside the extension block: always 16.">;
+    u32 ExtPadding <hidden=true, comment="Unused, skipped by the game.">;
 
-    char GIDX[4];
-    FSkip( 4 );
+    char GIDX[4] <comment="Tag of the global index block that holds the texture ID, always GIDX.">;
+    u32 GidxSize <comment="Size of the GIDX block: always 16.">;
 
-    u32 HashId <format=hex, comment="Runtime texture identifier in GIDX; may be assigned/replaced when the XFBIN loads.">;
-    FSkip( 4 );
-
-    local int i;
-    local int size;
+    u32 HashId <format=hex, comment="Texture ID used by models to find the texture. 0 = the game picks a free ID on loading, normal for XFBIN files.">;
+    u32 GidxPadding <hidden=true, comment="Unused, skipped by the game.">;
 
     if (MipmapCount > 1)
     {
@@ -105,14 +182,21 @@ typedef struct
                 struct
                 {
                     size = MipmapSizes[i];
-                    u8 Data[size];
-                } Mipmap;
+                    u8 Data[size] <comment="Pixels of this mip level in the format given by PixelFormat.">;
+                    // Two stock files store unrounded sizes (72, 18) but still start
+                    // every level on a 16-byte boundary; DataSize then exceeds the sum.
+                    mipPadding = (16 - size % 16) % 16;
+                    if (mipSizeSum != DataSize && mipPadding > 0 && FTell() + mipPadding <= startPosition + TotalSize)
+                    {
+                        u8 AlignmentPadding[mipPadding] <comment="Filler so the next mip level starts on a 16-byte boundary.">;
+                    }
+                } Mipmap <comment="One mip level. The first is the full-size image, each next one is half as wide and high.">;
             }
-        } TextureData;
+        } TextureData <comment="The pixel data, split into its mip levels.">;
     }
     else
     {
-        u8 TextureData[DataSize];
+        u8 TextureData[DataSize] <comment="Pixels in the format given by PixelFormat. For cubemaps: the 6 faces one after another.">;
     }
     // GetInfo advances by TotalSize even when data includes additional cube
     // faces or padding. Preserve such bytes instead of misreading the next
@@ -121,19 +205,22 @@ typedef struct
     if (FTell() < startPosition + TotalSize)
     {
         u8 RemainingTextureData[startPosition + TotalSize - FTell()]
-            <comment="Remaining encoded data/padding; may include additional cubemap faces.">;
+            <comment="Bytes left over after the mip levels. Not present in stock files; padding added by another tool.">;
     }
 } TNutTexture <optimize=false, read=ReadNutTexture>;
 
 string ReadNutTexture(TNutTexture& value)
 {
     local string str;
-    SPrintf(str, "%d x %d | format %d | %d mips | ID 0x%X",
-        value.Width, value.Height, value.PixelFormat, value.MipmapCount, value.HashId);
+    local string kind = "";
+    if (value.Caps2 != 0)
+        kind = " cubemap";
+    SPrintf(str, "%d x %d%s | %s | %d mips | ID 0x%X",
+        value.Width, value.Height, kind, NutPixelFormatName(value.PixelFormat), value.MipmapCount, value.HashId);
     return str;
 }
 
 #ifndef XFBIN
     BigEndian();
-    TNut Nut;
+    TNut Nut <comment="NTP3 texture container.">;
 #endif

@@ -1,0 +1,43 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: adjustParam.bt
+// Purpose: adjustParam: named balance values of bosses and interactive scenes (*_adjustParam).
+//------------------------------------------------
+// Boss files are little-endian. In ia_adjustparam the count and values are big-endian.
+#ifndef CC2_ADJUSTPARAM_BT
+#define CC2_ADJUSTPARAM_BT
+
+typedef struct (int big)
+{
+    LittleEndian();
+    int32 NameLength <comment="Includes the ending zero.">;
+    char Name[NameLength];
+    if (big) BigEndian();
+    float Value;
+} TAdjustValue <read=ReadAdjustValue, optimize=false>;
+string ReadAdjustValue(TAdjustValue &e)
+{
+    local string s;
+    SPrintf(s, "%s = %g", e.Name, e.Value);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    local int Big <hidden=true> = ReadUByte(FTell()) == 0;
+    if (!Big) LittleEndian();
+    uint32 Count;
+    local uint32 i <hidden=true>;
+    for (i = 0; i < Count && FTell() + 8 <= End; i++) TAdjustValue Value(Big);
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} adjustParam <optimize=false>;
+
+#ifndef XFBIN
+adjustParam AdjustParamData;
+#endif
+
+#endif

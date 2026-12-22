@@ -1,0 +1,50 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: accessory.bt
+// Purpose: accessory: adventure accessories (Storm 3 format).
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x8.
+#ifndef CC2_ACCESSORY_BT
+#define CC2_ACCESSORY_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String File;
+    TBin32String AttachTo;
+} TAccessory <read=Read_TAccessory, optimize=false>;
+
+string Read_TAccessory(TAccessory &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.File), ReadBin32String(e.AttachTo));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian(); // Revolution stores the same table little-endian
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TAccessory Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} accessory <optimize=false>;
+
+#ifndef XFBIN
+accessory AccessoryData;
+#endif
+
+#endif

@@ -1,0 +1,83 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: tutorialBookParam.bt
+// Purpose: tutorialBookParam: tutorial books.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update), Connections. Version 1000. Record size 0x60 or 0x70.
+#ifndef CC2_TUTORIALBOOKPARAM_BT
+#define CC2_TUTORIALBOOKPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString BookId;
+    int32 Category;
+    int32 Unused_0C <comment="0 in every stock file.">;
+    TBinString TitleMessageId;
+    TBinString PageId[8] <optimize=false>;
+    int32 SortOrder;
+    int32 Param_5C;
+} TTutorialBookParam <read=Read_TTutorialBookParam, optimize=false>;
+
+string Read_TTutorialBookParam(TTutorialBookParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.BookId), ReadBinString(e.TitleMessageId));
+    return s;
+}
+
+typedef struct
+{
+    TBinString BookId;
+    int32 Category;
+    int32 Unused_0C <comment="0 in every stock file.">;
+    TBinString TitleMessageId;
+    TBinString PageId[8] <optimize=false>;
+    int32 SortOrder;
+    int32 Index;
+    int32 Param_60;
+    int32 Param_64;
+    int32 Param_68;
+    int32 Unused_6C <comment="0 in every stock file.">;
+} TTutorialBookParamConnections <read=Read_TTutorialBookParamConnections, optimize=false>;
+
+string Read_TTutorialBookParamConnections(TTutorialBookParamConnections &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.BookId), ReadBinString(e.TitleMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    // Two record sizes exist.
+    if (Count > 0 && BinStrideFits(FTell(), Count, 0x70, 0x0, PayloadEnd))
+        TTutorialBookParamConnections Entries[Count] <optimize=false>;
+    else if (Count > 0)
+        TTutorialBookParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} tutorialBookParam <optimize=false>;
+
+#ifndef XFBIN
+tutorialBookParam TutorialBookParamData;
+#endif
+
+#endif

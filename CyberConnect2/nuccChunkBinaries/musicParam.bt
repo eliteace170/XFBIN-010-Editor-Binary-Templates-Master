@@ -1,49 +1,82 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: musicParam.bt
+// Purpose: musicParam: collection music. Record size 0x30 (Storm 4) or 0x20 (Connections).
 //------------------------------------------------
+#ifndef CC2_MUSICPARAM_BT
+#define CC2_MUSICPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <uint32>
+{
+    SHOP_NORMAL = 0,
+    SHOP_AUTOMATIC = 1,
+    SHOP_SECOND_PRICE = 2
+} TMusicShopMode;
+
 typedef struct
 {
-BigEndian();
-uint FileSize;
+    TBinString ItemKey;
+    TBinString NameMessageId;
+    uint32 MusicCue;
+    uint32 Cost;
+    uint32 UnlockCondition;
+    TMusicShopMode ShopMode <comment="Has no effect on music; other collection items share this layout.">;
+    uint32 Unused1 <comment="Never read by the game.">;
+    uint32 UnusedFlag <comment="Never read by the game.">;
+    uint32 Price2 <comment="Has no effect on music.">;
+    uint32 Unused2 <comment="Never read by the game.">;
+} TMusic <read=ReadMusic, optimize=false>;
 
-LittleEndian();
-
-uint Version;
-uint Count;
-FSkip(8);
-local int Pos;
-
-struct{
-uint64 offset0 ;
-Pos = FTell();
-FSeek(Pos + offset0 - 8);
-string MusicString;
-FSeek(Pos);
-
-
-uint64 offset0 ;
-Pos = FTell();
-FSeek(Pos + offset0 - 8);
-string MusicID;
-FSeek(Pos);
-
-uint Index;
-uint Cost;
-uint unk1;
-uint unk2;
-uint unk3;
-uint unk4;
-uint unk5;
-uint unk6;
-}Music[Count] <optimize= false>;
+string ReadMusic(TMusic &e)
+{
+    local string s;
+    SPrintf(s, "%s (cue %u)", ReadBinString(e.ItemKey), e.MusicCue);
+    return s;
 }
-musicParam <optimize = false>;
+
+typedef struct
+{
+    TBinString ItemKey;
+    TBinString NameMessageId;
+    uint32 MusicCue;
+    uint32 Cost;
+    uint32 UnlockCondition;
+    TMusicShopMode ShopMode <comment="Has no effect on music; other collection items share this layout.">;
+} TMusicConnections <read=ReadMusicConnections, optimize=false>;
+
+string ReadMusicConnections(TMusicConnections &e)
+{
+    local string s;
+    SPrintf(s, "%s (cue %u)", ReadBinString(e.ItemKey), e.MusicCue);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0 && BinStrideFits(FTell(), Count, 0x30, 0, PayloadEnd))
+        TMusic Music[Count] <optimize=false>;
+    else if (Count > 0)
+        TMusicConnections Music[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} musicParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+musicParam Data;
+#endif
+
+#endif // CC2_MUSICPARAM_BT

@@ -85,26 +85,26 @@ typedef struct
     int32 CharacterId;
     ECpuPlayerType Type;
 
-    // These CAP_* names are resolved into direct action-object pointers by the
-    // loader. Names through SpecialSkill4 come from the runtime table.
-    TCpuPlayerRelativeString Skill1;                    // file cell 00
-    TCpuPlayerRelativeString Skill1Air;                 // file cell 01
-    TCpuPlayerRelativeString Skill1Reinforce;           // file cell 02
-    TCpuPlayerRelativeString Skill2;                    // file cell 03
-    TCpuPlayerRelativeString Skill2Air;                 // file cell 04
-    TCpuPlayerRelativeString Skill2Reinforce;           // file cell 05
-    TCpuPlayerRelativeString Skill3;                    // file cell 06
-    TCpuPlayerRelativeString Skill3Air;                 // file cell 07
-    TCpuPlayerRelativeString Skill3Reinforce;           // file cell 08
-    TCpuPlayerRelativeString Skill4;                    // file cell 09
-    TCpuPlayerRelativeString Skill4Air;                 // file cell 10
-    TCpuPlayerRelativeString Skill4Reinforce;           // file cell 11
-    TCpuPlayerRelativeString SpecialSkill1;             // file cell 12
-    TCpuPlayerRelativeString SpecialSkill2;             // file cell 13
-    TCpuPlayerRelativeString SpecialSkill3;             // file cell 14
-    TCpuPlayerRelativeString SpecialSkill4;             // file cell 15
-    TCpuPlayerRelativeString StrengthRelatedActionMaybe;// file cell 16, tentative
-    TCpuPlayerRelativeString UnknownActionSlot17;        // file cell 17
+    // CAP_* names, resolved into action-object pointers by the loader. The first
+    // two are the category 0 and 1 actions; the jutsu start at cell 02.
+    TCpuPlayerRelativeString Category0Action;           // file cell 00
+    TCpuPlayerRelativeString Category1Action;           // file cell 01
+    TCpuPlayerRelativeString Skill1;                    // file cell 02
+    TCpuPlayerRelativeString Skill1Air;                 // file cell 03
+    TCpuPlayerRelativeString Skill1Reinforce;           // file cell 04
+    TCpuPlayerRelativeString Skill2;                    // file cell 05
+    TCpuPlayerRelativeString Skill2Air;                 // file cell 06
+    TCpuPlayerRelativeString Skill2Reinforce;           // file cell 07
+    TCpuPlayerRelativeString Skill3;                    // file cell 08
+    TCpuPlayerRelativeString Skill3Air;                 // file cell 09
+    TCpuPlayerRelativeString Skill3Reinforce;           // file cell 10
+    TCpuPlayerRelativeString Skill4;                    // file cell 11
+    TCpuPlayerRelativeString Skill4Air;                 // file cell 12
+    TCpuPlayerRelativeString Skill4Reinforce;           // file cell 13
+    TCpuPlayerRelativeString SpecialSkill1;             // file cell 14
+    TCpuPlayerRelativeString SpecialSkill2;             // file cell 15
+    TCpuPlayerRelativeString SpecialSkill3;             // file cell 16
+    TCpuPlayerRelativeString SpecialSkill4;             // file cell 17
 
     // This eight-byte scalar cell is probably converted to the runtime pointer
     // at player-entry +0x10. It likely selects a cpu_script group, but the exact
@@ -113,11 +113,11 @@ typedef struct
     uint32 AwakeningScriptType;
     uint32 AwakeningScriptTypeFlag;
 
-    TCpuPlayerRelativeString UnknownActionSlot19;        // file cell 19
-    TCpuPlayerRelativeString AwakeningSkill;             // file cell 20
-    TCpuPlayerRelativeString AwakeningSkillAir;          // file cell 21
-    TCpuPlayerRelativeString AwakeningSkillReinforce;    // file cell 22
-    TCpuPlayerRelativeString UnknownActionSlot23;        // file cell 23
+    TCpuPlayerRelativeString AwakeCategory0Action;      // file cell 19
+    TCpuPlayerRelativeString AwakeCategory1Action;      // file cell 20
+    TCpuPlayerRelativeString AwakeSkill;                // file cell 21
+    TCpuPlayerRelativeString AwakeSkillAir;             // file cell 22
+    TCpuPlayerRelativeString AwakeSkillReinforce;       // file cell 23
 
     // Probable second cpu_script group selector, converted to the runtime
     // pointer at player-entry +0x18.
@@ -125,13 +125,13 @@ typedef struct
     uint32 InstantAwakeningScriptType;
     uint32 InstantAwakeningScriptTypeFlag;
 
-    TCpuPlayerRelativeString UnknownActionSlot25;        // file cell 25
-    TCpuPlayerRelativeString UnknownActionSlot26;        // file cell 26
-    TCpuPlayerRelativeString UnknownActionSlot27;        // file cell 27
-    TCpuPlayerRelativeString UnknownActionSlot28;        // file cell 28
-    TCpuPlayerRelativeString UnknownActionSlot29;        // file cell 29
-    TCpuPlayerRelativeString UnknownActionSlot30;        // file cell 30
-    TCpuPlayerRelativeString UnknownActionSlot31;        // file cell 31
+    TCpuPlayerRelativeString InstantAwakeCategory0Action;// file cell 25
+    TCpuPlayerRelativeString InstantAwakeCategory1Action;// file cell 26
+    TCpuPlayerRelativeString InstantAwakeSkill;         // file cell 27
+    TCpuPlayerRelativeString InstantAwakeSkillAir;      // file cell 28
+    TCpuPlayerRelativeString InstantAwakeSkillReinforce;// file cell 29
+    TCpuPlayerRelativeString SupportL;                  // file cell 30
+    TCpuPlayerRelativeString SupportR;                  // file cell 31
 }
 TCpuPlayerEntry <read=ReadCpuPlayerEntry, optimize=false>;
 
@@ -140,7 +140,7 @@ string ReadCpuPlayerEntry(TCpuPlayerEntry &value)
     local string description = "";
     SPrintf(description, "character %d, %s, script groups %u/%u",
         value.CharacterId, ReadCpuPlayerType(value.Type),
-        value.ScriptGroupIndexA, value.ScriptGroupIndexB);
+        value.AwakeningScriptType, value.InstantAwakeningScriptType);
     return description;
 }
 

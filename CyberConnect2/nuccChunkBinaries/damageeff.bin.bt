@@ -1,34 +1,52 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: damageeff.bin.bt
+// Purpose: damageeff: effect and sound of each hit ID. Record size 0x24.
 //------------------------------------------------
+#ifndef CC2_DAMAGEEFF_BIN_BT
+#define CC2_DAMAGEEFF_BIN_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
 typedef struct
 {
-BigEndian();
-uint FileSize;
+    int32 HitId <comment="ID used by damage blocks and jutsu.">;
+    int32 ExtraHitId <comment="Another entry played together with this one.">;
+    int32 AttackSound;
+    int32 EffectPrmId <comment="0-4 = motion hit effects, 5 = none, 6 = random, above 6 = effectprm ID.">;
+    int32 SoundId;
+    int32 Unused1 <comment="Never read by the game.">;
+    int32 Unused2 <comment="Never read by the game.">;
+    int32 Unused3 <comment="Never read by the game.">;
+    int32 ExtraSoundId;
+} TDamageEff <read=ReadDamageEff, optimize=false>;
 
-LittleEndian();
-
-uint Count;
-
-struct{
-uint Index;
-int ExtraHitIndex;
-int unk0;
-int EffectPrmID;
-int SoundID;
-int unk3;
-int unk4;
-int ExtraEffect;
-int unk6;
-}DamageEff[Count] <read= Index>;
+string ReadDamageEff(TDamageEff &e)
+{
+    local string s;
+    SPrintf(s, "Hit %d (effect %d, sound %d)", e.HitId, e.EffectPrmId, e.SoundId);
+    return s;
 }
-damageeff_bin <optimize = false>;
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Count;
+    if (Count > 0)
+        TDamageEff DamageEff[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()] <comment="Unused bytes after the last entry.">;
+} damageeff_bin <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+damageeff_bin DamageEff;
+#endif
+
+#endif // CC2_DAMAGEEFF_BIN_BT

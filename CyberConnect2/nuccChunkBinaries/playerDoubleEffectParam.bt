@@ -1,104 +1,183 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
+// 010 Editor binary template: playerDoubleEffectParam
+// Updated 2026-10-20 using ONLY Storm 4 and Connections IDA databases.
+// Input: nuccChunkBinary body with BE size, then LE payload.
+// Header: version/count/self-relative table pointer. Record size: 0x78.
 //
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// S4: 14057300C loader, 1405731F8 RegisterAll, 140774AF0 RegisterDouble,
+//     140773D40 visibility transitions, 1407741F4 effect/sound dispatch,
+//     140774804 visibility lookup, 1407749E0 position, 140774C7C movement.
+// CON: 140603D00, 140603F40, 14094BF30, 14094A9A0, 14094B070,
+//      14094B850, 14094BA50, 14094C180 respectively.
+//
+// Rows monitor a coordinate's opacity and spawn effects on visibility
+// transitions. +10/+14 are switches, NOT start/end animation frames.
+// +50, +64, +68 and +6C are copied by the loader but never read: Unused1-4.
 //------------------------------------------------
+#ifndef CC2_PLAYER_DOUBLE_EFFECT_PARAM_BT
+#define CC2_PLAYER_DOUBLE_EFFECT_PARAM_BT
 
-typedef struct
-{
-BigEndian();
-uint size;
+typedef enum <int> {
+    PDE_OFF = 0,
+    PDE_ON = 1
+} PDE_SWITCH;
 
-LittleEndian();
-uint Version;
-uint Count;
-FSkip(8);
-local int Pos;
+typedef enum <int> {
+    PDE_DISABLED = -1,
+    PDE_PLAYER_EFFECT_SLOT = 0,
+    PDE_COMMON_SKILL_SLOT = 1,
+    PDE_CHARACTER_SKILL_SLOT = 2
+} PDE_EFFECT_SOURCE;
 
-struct
-{
-    uint32 CharacodeID;
-    int32 Unused;
-    uint64 BoneNameOffset;
-    Pos = FTell();
-    FSeek(Pos + BoneNameOffset - 8);
-    string BoneName;
-    FSeek(Pos);
-    
-    int32 AnimationStart;
-    int32 AnimationEnd;
-    int32 Unknown;  // 0 = big effect?, 1 = sound only
-    int32 Unknown;
-    
-    uint64 EffectNameOffset;
-    if (EffectNameOffset > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + EffectNameOffset - 8);
-        string EffectName;
-        FSeek(Pos);
-    }
-    
-    uint64 ANMname1Off;
-    if (ANMname1Off > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + ANMname1Off - 8);
-        string ANMname1;
-        FSeek(Pos);
-    }
-    
-    uint64 ANMname2Off;
-    if (ANMname2Off > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + EffectNameOffset - 8);
-        string ANMname2;
-        FSeek(Pos);
-    }
-    
-    uint64 ANMname3Off;
-    if (ANMname3Off > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + EffectNameOffset - 8);
-        string ANMname3;
-        FSeek(Pos);
-    }
-    
-    uint64 ANMname4Off;
-    if (ANMname4Off > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + EffectNameOffset - 8);
-        string ANMname4;
-        FSeek(Pos);
-    }
-    uint64 ANMname5Off;
-    if (ANMname5Off > 0)
-    {
-        Pos = FTell();
-        FSeek(Pos + EffectNameOffset - 8);
-        string ANMname5;
-        FSeek(Pos);
-    }
-    float Unknown;
-    float SpawnLocation;
-    int32 CommonIdSound;
-    int32 Unknown;
-    int32 Unknown;
-    int32 Unknown;
-    int32 Unknown;
-    int32 Unknown;
-    int32 Unknown;
-    uint32 padding;
-}pDEF[Count] <optimize = false, read = BoneName>;
+typedef enum <int> {
+    PDE_PLACEMENT_MATRIX_DEFAULT = -1,
+    PDE_AIM_AT_PLAYER_SPINE = 0,
+    PDE_USE_PLACEMENT_MATRIX = 1
+} PDE_SKILL_ORIENTATION;
+
+typedef enum <int> {
+    PDE_TRACK_NAMED_BONE = 0,
+    PDE_TRACK_PARENT_BONE = 1
+} PDE_POSITION_SOURCE;
+
+typedef enum <int> {
+    PDE_NO_SOUND = -1
+} PDE_SOUND_ID;
+
+string PDE_ReadSoundId(PDE_SOUND_ID &value) {
+    local string result;
+    if (value < 0)
+        SPrintf(result, "%d (disabled)", value);
+    else
+        SPrintf(result, "%d (0x%X; bank selector %d, cue %d)",
+            value, value, value >> 12, value & 0xFFF);
+    return result;
 }
-playerDoubleEffectParam <optimize = false>;
+
+typedef struct (int64 payloadStart, int64 payloadEnd, int zeroIsNull) {
+    local int64 fieldAddress = FTell();
+    int64 RelativeOffset <name="Text Offset", format=hex, comment="Signed displacement from THIS field. Zero is null only for optional animation slots; required strings resolve zero to an empty string at this word.">;
+    local int64 resume = FTell();
+    local int64 target = fieldAddress + RelativeOffset;
+    if (RelativeOffset != 0 || !zeroIsNull) {
+        Assert(target >= payloadStart && target < payloadEnd, "playerDoubleEffectParam: string pointer outside payload");
+        local int64 end = target;
+        while (end < payloadEnd && ReadUByte(end) != 0) end++;
+        Assert(end < payloadEnd, "playerDoubleEffectParam: unterminated string");
+        FSeek(target);
+        char Text[end-target+1] <name="Name">;
+    }
+    FSeek(resume);
+} PDE_REL_STRING <read=PDE_ReadString>;
+
+string PDE_ReadString(PDE_REL_STRING &value) {
+    if (!exists(value.Text)) return "<null>";
+    if (value.Text[0] == 0) return "<empty>";
+    return value.Text;
+}
+
+typedef struct (int64 payloadStart, int64 payloadEnd) {
+    int CharacterId <name="Character ID", comment="+00: numeric PL_ID; register this row only for the matching character. Roster IDs depend on the game.">;
+    uint Reserved04 <name="Reserved Data (0x04)", format=hex, comment="+04: alignment/storage word; not read by either loader. Preserve.">;
+    PDE_REL_STRING BoneName(payloadStart, payloadEnd, 0)
+        <name="Watched Bone Name", comment="+08: full coordinate name. Effective opacity > 0 means visible. Lookup also tries active player-effect slots 16..19 if absent from the player clump.">;
+    PDE_SWITCH EffectOnAppear
+        <name="Play Effect When Bone Appears", comment="+10: register effect/sound parameters for the invisible-to-visible transition; not an animation frame.">;
+    PDE_SWITCH EffectOnDisappear
+        <name="Play Effect When Bone Disappears", comment="+14: register effect/sound parameters for the visible-to-invisible or forced-reset transition; not an animation frame.">;
+    PDE_EFFECT_SOURCE EffectSource
+        <name="Effect Type", comment="+18: 0=player effect, 1=common skill, 2=character skill. -1 and all other values return before effect AND sound dispatch.">;
+    PDE_SKILL_ORIENTATION SkillOrientation
+        <name="Effect Facing Direction", comment="+1C: skill sources only. Zero aims from spawn position toward the player's spine1; EVERY nonzero value (including -1) uses the placement matrix.">;
+    PDE_REL_STRING SkillSlotName(payloadStart, payloadEnd, 0)
+        <name="Effect / Skill Slot Name", comment="+20: case-sensitive skill-slot token such as DEFAULT_DOUBLE_EFFECT; resolved by GetSkillSlotIDfromString. Not an effect resource filename.">;
+
+    // Each string follows its OWN self-relative pointer. The old template
+    // incorrectly reused EffectNameOffset for animation slots 2 through 5.
+    PDE_REL_STRING AnimationName1(payloadStart, payloadEnd, 1) <name="Allowed Animation 1", comment="+28: PL_ANM_ suffix, e.g. ATK01; do not include the PL_ANM_ prefix">;
+    PDE_REL_STRING AnimationName2(payloadStart, payloadEnd, 1) <name="Allowed Animation 2", comment="+30: optional second allowed animation; null pointer leaves this slot unused">;
+    PDE_REL_STRING AnimationName3(payloadStart, payloadEnd, 1) <name="Allowed Animation 3", comment="+38: optional third allowed animation">;
+    PDE_REL_STRING AnimationName4(payloadStart, payloadEnd, 1) <name="Allowed Animation 4", comment="+40: optional fourth allowed animation">;
+    PDE_REL_STRING AnimationName5(payloadStart, payloadEnd, 1) <name="Allowed Animation 5", comment="+48: optional fifth allowed animation">;
+
+    float Unused1
+        <name="Unused 1 (0x50)", comment="+50: copied by the loader but never read by Storm 4 or Connections.">;
+    float EffectHeightOffset
+        <name="Effect Height Offset", comment="+54: added to the spawn position's WORLD Z (vertical), not the character's forward direction.">;
+    PDE_SOUND_ID SoundId
+        <name="Sound ID", read=PDE_ReadSoundId, comment="+58: encoded sound ID: high bits are bank selector, low 12 bits are cue. -1 disables; all negative IDs are rejected. Requires recognized EffectSource.">;
+    float CollisionRadius
+        <name="Clone Collision Radius", comment="+5C: FLOAT, not integer. Radius of the double's movement collision sphere; <=0 falls back to player body radius. Used on the special movement-correction path.">;
+    PDE_SWITCH MovePlayerToVisibleDouble
+        <name="Move Player to Visible Clone", comment="+60: while a double in the player clump is visible, copy its resolved position to the player (except ultimate/team demo directions).">;
+    int Unused2
+        <name="Unused 2 (0x64)", comment="+64: copied by the loader but never read by Storm 4 or Connections.">;
+    int Unused3
+        <name="Unused 3 (0x68)", comment="+68: copied by the loader but never read by Storm 4 or Connections.">;
+    int Unused4
+        <name="Unused 4 (0x6C)", comment="+6C: copied by the loader but never read by Storm 4 or Connections.">;
+    PDE_POSITION_SOURCE PositionSource
+        <name="Use Bone or Parent Position", comment="+70: zero tracks BoneName's world position; any nonzero value tracks its parent coordinate. Does not change the bone used to test visibility.">;
+    uint Reserved74 <name="Reserved Data (0x74)", format=hex, comment="+74: tail alignment/storage word; not read by either loader. Preserve.">;
+} PDE_RECORD <optimize=false, read=PDE_ReadRecord>;
+
+string PDE_ReadRecord(PDE_RECORD &value) {
+    local string result;
+    SPrintf(result, "%d: %s", value.CharacterId, PDE_ReadString(value.BoneName));
+    return result;
+}
+
+typedef struct {
+    BigEndian();
+    uint Size <name="Data Size", comment="nuccChunkBinary wrapper: number of bytes AFTER this big-endian size field">;
+    local int64 payloadStart = FTell();
+    local int64 payloadEnd = payloadStart + Size;
+    Assert(Size >= 16 && payloadEnd <= FileSize(), "playerDoubleEffectParam: invalid payload size");
+    LittleEndian();
+    uint Version <name="Format Version", comment="1001 in the inspected local asset; audited loaders use fixed 0x78 records">;
+    uint Count <name="Number of Entries">;
+    local int64 tablePointerAddress = FTell();
+    int64 EntriesRelativeOffset <name="Entry List Offset", format=hex, comment="+08: self-relative record-table pointer, NOT padding; normally 8">;
+    if (EntriesRelativeOffset != 0) {
+        local int64 tableStart = tablePointerAddress + EntriesRelativeOffset;
+        Assert(tableStart >= payloadStart+16 && tableStart <= payloadEnd, "playerDoubleEffectParam: invalid table pointer");
+        Assert(Count <= (payloadEnd-tableStart)/120, "playerDoubleEffectParam: record table exceeds payload");
+        FSeek(tableStart);
+        if (Count > 0)
+            PDE_RECORD Entries(payloadStart, payloadEnd)[Count] <name="Clone Effect Settings", optimize=false>;
+    } else if (Count != 0) {
+        Warning("playerDoubleEffectParam: null record-table pointer; game skips this table despite nonzero count");
+    }
+    FSeek(payloadEnd);
+    BigEndian();
+} playerDoubleEffectParam <optimize=false>;
+
+// Animation matching is OR across all five slots. Registration prepends
+// "PL_ANM_" to each non-null string. If ALL pointers are null, slot 1
+// becomes PL_ANM_NUT (74), which is a wildcard in this specific matcher.
+// An explicit "NUT" likewise matches every animation. A non-null empty
+// string is not the all-null default.
+// BoneName and SkillSlotName are always resolved by addition, even when
+// their offsets are zero (CalcAddressNew, S4 140AAB680). A zero offset
+// therefore yields an empty string at its own field, NOT a null pointer.
+//
+// SkillSlotName uses the same string resolver regardless of EffectSource:
+// Storm 4 table 14152A8D0 has 143 entries; Connections table 141F841B0
+// has 153. Connections inserts COMB21..COMB30 at 113..122; later indices
+// shift by 10. Use names, not hardcoded cross-game numeric slot values.
+// Missing/disabled common or character skills take the built-in player
+// effect slot 30 fallback. The source == -1 path skips sound as well.
+//
+// SoundId is an encoded selector/index, not independent sound flags.
+// S4 14071E214: bank = SoundId >> 12.
+// S4 140737480: cue = SoundId & 0xFFF; selectors 0,1,2,6,7 select
+// the main bank or sub-bank kinds 1,3,2,4, respectively. Other positive
+// selectors are rejected in that decoder. Bank content/names are external
+// to this parameter. RequestSoundId (140793508) uses 2D during a camera
+// direction and player-position 3D otherwise; this row does not select it.
+//
+// The recovered switches use zero/nonzero tests. No packed flag field
+// was established in this record. Unused2-4 are raw integers,
+// not speculative bitfields. Full field/consumer maps and both complete
+// slot tables are in appearance_double_context/RESEARCH.md.
+#endif

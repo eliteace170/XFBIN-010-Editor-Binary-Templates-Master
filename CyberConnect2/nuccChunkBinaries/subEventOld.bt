@@ -1,0 +1,120 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: subEventOld.bt
+// Purpose: subEvent: sub events placed in stages in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0xC (Storm3).
+#ifndef CC2_SUBEVENTOLD_BT
+#define CC2_SUBEVENTOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Unused_00 <comment="0 in every stock file.">;
+    int32 Param_04;
+    int32 Param_08;
+    int32 Param_0C;
+    int32 Param_10;
+    int32 Param_14;
+    int32 Param_18;
+    int32 Param_1C;
+    int32 Param_20;
+    int32 Param_24;
+    int32 Param_28;
+    int32 Param_2C;
+    int32 Param_30;
+    int32 Param_34;
+    int32 Unused_38 <comment="0 in every stock file.">;
+    int32 Param_3C;
+    int32 Unused_40[4] <comment="0 in every stock file.">;
+    TBin32String EventId;
+    int32 Param_54;
+    int32 Param_58;
+    TBin32String Text_5C;
+    TBin32String Text_60;
+    float Param_64;
+    float Param_68;
+    float Param_6C;
+    float Param_70;
+    TBin32String Characode;
+    int32 Unused_78 <comment="0 in every stock file.">;
+    TBin32String Script;
+    TBin32String Animation;
+    int32 Param_84;
+    int32 Param_88;
+    int32 Param_8C;
+    int32 Param_90;
+    int32 Unused_94 <comment="0 in every stock file.">;
+    float PositionX;
+    float PositionY;
+    float PositionZ;
+    float Rotation;
+    float Param_A8;
+    int32 Param_AC;
+    float Param_B0;
+    float Param_B4;
+    float Param_B8;
+    float Param_BC;
+    int32 Unused_C0[6] <comment="0 in every stock file.">;
+    TBin32String Text_D8;
+    int32 Param_DC;
+    int32 Param_E0;
+    int32 Unused_E4 <comment="0 in every stock file.">;
+} TSubEventOldStorm3_place <read=Read_TSubEventOldStorm3_place, optimize=false>;
+
+string Read_TSubEventOldStorm3_place(TSubEventOldStorm3_place &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Param_04, ReadBin32String(e.EventId), ReadBin32String(e.Text_5C));
+    return s;
+}
+
+typedef struct
+{
+    TBin32String StageId;
+    int32 PlacementCount;
+    int32 PlacementsOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (PlacementsOffset != 0 && PlacementCount > 0)
+    {
+        FSeek(startof(PlacementsOffset) + PlacementsOffset);
+        TSubEventOldStorm3_place Placements[PlacementCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TSubEventOldStorm3 <read=Read_TSubEventOldStorm3, optimize=false>;
+
+string Read_TSubEventOldStorm3(TSubEventOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBin32String(e.StageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (OldTableFits(PayloadStart, Size, 0xC, 0))
+        TSubEventOldStorm3 Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} subEventOld <optimize=false>;
+
+#ifndef XFBIN
+subEventOld SubEventOldData;
+#endif
+
+#endif

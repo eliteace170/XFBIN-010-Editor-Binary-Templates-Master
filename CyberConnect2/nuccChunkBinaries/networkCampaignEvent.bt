@@ -1,0 +1,57 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: networkCampaignEvent.bt
+// Purpose: networkCampaignEvent: network campaign dates.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4. Version 1001. Record size 0x18.
+#ifndef CC2_NETWORKCAMPAIGNEVENT_BT
+#define CC2_NETWORKCAMPAIGNEVENT_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    uint32 EventHash <format=hex>;
+    int32 StartMonth;
+    int32 StartDay;
+    int32 EndMonth;
+    int32 EndDay;
+    float Rate;
+} TNetworkCampaignEvent <read=Read_TNetworkCampaignEvent, optimize=false>;
+
+string Read_TNetworkCampaignEvent(TNetworkCampaignEvent &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %d", e.StartMonth, e.StartDay, e.EndMonth);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TNetworkCampaignEvent Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} networkCampaignEvent <optimize=false>;
+
+#ifndef XFBIN
+networkCampaignEvent NetworkCampaignEventData;
+#endif
+
+#endif

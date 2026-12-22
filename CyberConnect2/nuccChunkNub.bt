@@ -3,13 +3,15 @@
 //
 //      File: nuccChunkNub.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: Size-delimited sound-bank payload with optional bank-specific views
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
 //   History: 
 //   1.0 - Initial release
+//   1.2 - Every field explained; old NUB banks and ACB tables parsed; looped BNSF sounds fixed;
+//         tone values renamed from the sound library code (nus3, Storm 3 Switch symbols)
 //------------------------------------------------
 
 #include "/../include.h";
@@ -31,16 +33,40 @@ string GetChannelType(uint ChannelID)
     
     return channel_type;
 }
-local u64 PACK_OFFSET;
+local u64 PACK_OFFSET <hidden=true>;
 // Executable-verified wrapper: NSUNS3HD_NX 0x71010E5420;
 // NSUNS4_107 0x140A86C10. Both read a big-endian byte count and copy that
 // many opaque bytes. The nested NUS3/ACB interpretations below are inherited
 // format research; these NUCC parsers do not establish their sound semantics.
+// Four letters of a NUS3BANK section, for example PROP.
+string ReadNubSectionTag(u32 &v)
+{
+    local string s;
+    SPrintf(s, "%c%c%c%c", v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF);
+    return s;
+}
+
+string NubSectionNote(u32 &v)
+{
+    switch (v)
+    {
+        case 0x504F5250: return "PROP: project name, version and export date.";
+        case 0x464E4942: return "BINF: bank name and bank ID.";
+        case 0x20505247: return "GRP: names of the sound groups.";
+        case 0x4E4F5444: return "DTON: default values that the sounds start from.";
+        case 0x454E4F54: return "TONE: the sounds (names and settings).";
+        case 0x4B4E554A: return "JUNK: padding, ignored by the game.";
+        case 0x4B52414D: return "MARK: marker points inside sounds. Not in any stock Storm 4 bank.";
+        case 0x4B434150: return "PACK: the audio data. The bank does not load without it.";
+    }
+    return "Unknown section, skipped by the game.";
+}
+
 typedef struct
 {
-    u32 FileSize <comment="Bank payload bytes only; excludes this 4-byte size field.">;
-    local u64 payloadStart = FTell();
-    local u64 payloadEnd = payloadStart + FileSize;
+    u32 FileSize <comment="Bytes of the sound bank that follows, not counting these 4. Always big-endian.">;
+    local u64 payloadStart <hidden=true> = FTell();
+    local u64 payloadEnd <hidden=true> = payloadStart + FileSize;
     Assert(payloadEnd <= startof(this) + parentof(this).Size, "Sound bank exceeds NUCC payload");
     if (FileSize >= 4)
     {
@@ -54,7 +80,7 @@ typedef struct
         
         LittleEndian();
         FSeek( FTell() - 4 );
-        struct TNuccNUS3 NUS3BANK;
+        struct TNuccNUS3 NUS3BANK <comment="NUS3BANK sound bank, used by Storm 4. Little-endian.">;
       }
     else if (format[0] == 0x1
      && format[1] == 0x2
@@ -64,8 +90,7 @@ typedef struct
          
         LittleEndian();
         FSeek( FTell() - 4 ); 
-        struct TNuccNubOld NUB;
-        u8 Data[FileSize - (exists(NUB) ? sizeof(NUB) : 0)];
+        struct TNuccNubOld NUB <comment="Old NUB sound bank, used by Storm 3 and Revolution. Little-endian.">;
       }
       else if (format[0] == 0x40
      && format[1] == 0x55
@@ -74,9 +99,10 @@ typedef struct
       {
          
         FSeek( FTell() - 4 ); 
-        struct TNuccACB ACB;
-        Assert(sizeof(ACB) <= FileSize, "ACB header exceeds bank size");
-        u8 Data[FileSize - sizeof(ACB)];
+        struct TNuccACB ACB <comment="CRIWARE ACB cue sheet, used by Connections. Big-endian.">;
+        Assert(FTell() <= payloadEnd, "ACB header exceeds bank size");
+        if (FTell() < payloadEnd)
+            u8 Data[payloadEnd - FTell()] <comment="Data area: the tables and the audio (AwbFile) that the Rows above point to.">;
       }
       else
       {
@@ -85,26 +111,35 @@ typedef struct
     }
     else
     {
-        u8 ShortBankData[FileSize];
+        u8 ShortBankData[FileSize] <comment="Too small to be a sound bank.">;
     }
     Assert(FTell() <= payloadEnd, "Nested sound-bank parser exceeded the NUCC bank size");
     FSeek(payloadEnd);
     BigEndian();
-} TNuccNub;
+} TNuccNub <read=ReadTNuccNub>;
+
+string ReadTNuccNub(struct TNuccNub &value)
+{
+    local string s = "";
+    if (exists(value.NUS3BANK)) s = "NUS3BANK (Storm 4)";
+    else if (exists(value.NUB)) SPrintf(s, "old NUB, %u sounds", value.NUB.ToneCount);
+    else if (exists(value.ACB)) s = "ACB cue sheet (Connections)";
+    return s;
+}
 
 typedef struct
 {
     // starts at the 'N' of "NUS3" (caller seeks back so this struct begins on the FourCC)
-    char    format[4];          // "NUS3" (or other FourCC variants)
+    char    format[4] <comment="NUS3 marks a NUS3BANK.">;          // "NUS3" (or other FourCC variants)
 
     // header dwords that appear after format in many NUS3BANKs
-    u32     NUS3BANK_SIZE;               // a2[1] in IDA (used by some code)
-    char     BANKTOC[8];               // raw bytes of the BANK / TOC FourCC pair
-    u32     BANKTOC_SIZE;    // a2[4] - offset (relative to file start) to data blocks / payload table base
-    u32     entryCount;         // a2[5] - number of entries in directory
+    u32     NUS3BANK_SIZE <comment="Bank size in bytes, not counting the first 8.">;               // a2[1] in IDA (used by some code)
+    char     BANKTOC[8] <comment="Marks the table of contents. The game rejects the bank if this text differs.">;               // raw bytes of the BANK / TOC FourCC pair
+    u32     BANKTOC_SIZE <comment="Table of contents size. The first section starts this many bytes after here (offset 20 + this from NUS3).">;    // a2[4] - offset (relative to file start) to data blocks / payload table base
+    u32     entryCount <comment="Number of sections in the bank. Stock Storm 4 banks have 7.">;         // a2[5] - number of entries in directory
 
     // compute base file offset for this NUS3 block
-    local u64 baseOffset = startof(this); // start of the embedded NUS3 FourCC
+    local u64 baseOffset <hidden=true> = startof(this); // start of the embedded NUS3 FourCC
 
     // read directory entries (they live just after the first 6 dwords of header)
     FPush();
@@ -112,15 +147,15 @@ typedef struct
     FSeek( baseOffset + (6 * 4) );
     typedef struct
     {
-        u32 Type;    // FourCC
-        u32 Size;    // size (used by parser loop)
+        u32 Type <read=ReadNubSectionTag, comment=NubSectionNote>;    // FourCC
+        u32 Size <comment="Section size in bytes, not counting its 8-byte header. Sections follow each other in this order.">;    // size (used by parser loop)
     } TDirEntry;
-    TDirEntry DataTypes[ entryCount ];
+    TDirEntry DataTypes[ entryCount ] <comment="One entry per section: name and size.">;
     FPop();
     // ---------- PRE-SCAN: вычисляем PACK (KCAP) абсолютный offset ДО парсинга блоков ----------
-    local u64 pack_ptr;      // абсолютный файл-офсет начала KCAP-блока (или 0 если не найден)
-    local u64 tmpPtr;        // временный указатель для перебора
-    local u32 ii;            // индекс перебора
+    local u64 pack_ptr <hidden=true>;      // абсолютный файл-офсет начала KCAP-блока (или 0 если не найден)
+    local u64 tmpPtr <hidden=true>;        // временный указатель для перебора
+    local u32 ii <hidden=true>;            // индекс перебора
     pack_ptr = 0;
     tmpPtr = baseOffset + BANKTOC_SIZE + 20; // где начинаются блоки
     
@@ -145,10 +180,10 @@ typedef struct
     struct{
         // data blocks usually begin at (dataTableOffset + 20) according to IDA observations
     // (we keep the same computation to match parsing behavior)
-    local u64 dataPtr = baseOffset + BANKTOC_SIZE + 20;
-    local u32 i;
-    local u32 blockSize;
-    local u32 fourcc;
+    local u64 dataPtr <hidden=true> = baseOffset + BANKTOC_SIZE + 20;
+    local u32 i <hidden=true>;
+    local u32 blockSize <hidden=true>;
+    local u32 fourcc <hidden=true>;
     for ( i = 0; i < entryCount; ++i )
     {
         // guard: if size zero, create empty placeholder
@@ -166,45 +201,45 @@ typedef struct
             // program / PRG block
             //u8 GRP_Data[ blockSize ];
             
-            struct TDataGRP GRP_DATA;
+            struct TDataGRP GRP_DATA <comment="Names of the sound groups. A sound lists its groups by number.">;
         }
         
         else if ( fourcc == FourCC("PORP") )
         {
-            u8 PROP_Data[ blockSize ];
+            struct TDataPROP PROP_DATA <comment="Information about the sound project the bank was exported from.">;
         }
         else if ( fourcc == FourCC("ENOT") )
         {
             //u8 TONE_Data[ blockSize ];
-            struct TDataTONE TONE_DATA;
+            struct TDataTONE TONE_DATA <comment="The sounds of the bank. The game plays them by name or by position.">;
         }
         else if ( fourcc == FourCC("FNIB") )
         {
             // FNIB contains sub-structures; keep raw here
             //u8 BNIF_Data[ blockSize ];
             
-            struct TDataBINF BINF_DATA;
+            struct TDataBINF BINF_DATA <comment="Name and ID of the bank.">;
         }
         else if ( fourcc == FourCC("KCAP") )
         {
             PACK_OFFSET = FTell();
             // PACK payload contains encoded sound data addressed by tone records.
-            u8 PACK_Data[ blockSize ];
+            u8 PACK_Data[ blockSize ] <comment="Audio data of every sound, including the 8-byte section header. See SoundData inside each sound.">;
         }
         else if ( fourcc == FourCC("KRAM") )
         {
-            u8 MARK_Data[ blockSize ];
+            u8 MARK_Data[ blockSize ] <comment="Marker points, 16 bytes each: ID, sample position, offset of the name from the marker, unused. See MarkerInfo in a sound.">;
         }
         else if ( fourcc == FourCC("NOTD") )
         {
             //u8 DTON_Data[ blockSize ];
             
             
-            struct TDataTONE DTON_DATA;
+            struct TDataTONE DTON_DATA <comment="Default settings. Each sound copies one of these, then replaces the values it stores itself.">;
         }
         else if ( fourcc == FourCC("KNUJ") )
         {
-            u8 JUNK_Data[ blockSize ];
+            u8 JUNK_Data[ blockSize ] <comment="Padding so that PACK starts at an aligned position. Ignored by the game.">;
         }
 
 
@@ -217,10 +252,10 @@ typedef struct
         // align to 8 bytes boundary (safety)
         FAlign( 8 );
     }
-    }Entries;
+    }Entries <comment="The sections of the bank.">;
     // теперь вычислим точно, сколько байт осталось внутри NUS3-блока
-    local u64 consumed = FTell() - baseOffset - 8;
-    local u32 remaining = (u32)( (u64)NUS3BANK_SIZE > consumed ? (u64)NUS3BANK_SIZE - consumed : 0ULL );
+    local u64 consumed <hidden=true> = FTell() - baseOffset - 8;
+    local u32 remaining <hidden=true> = (u32)( (u64)NUS3BANK_SIZE > consumed ? (u64)NUS3BANK_SIZE - consumed : 0ULL );
 
     // читаем оставшиеся данные ровно до конца NUS3BANK
     u8 TrailingData[ remaining ] <hidden=true>;
@@ -229,64 +264,334 @@ typedef struct
 } TNuccNUS3;
 typedef struct
 {
-    u8 Data[FileSize];
-} TNuccNubOld;
-typedef struct
-{
-    struct T_UTF UTF;
+    struct T_UTF UTF <comment="Main table of the cue sheet. It has one row; each column is a setting or another table.">;
     
 } TNuccACB;
 
+string NubUtfColumnType(u8 &flag)
+{
+    local string s = "";
+    switch (flag & 0xF0)
+    {
+        case 0x10: s = "Always empty or 0. "; break;
+        case 0x30: s = "Same value for every row, stored right here. "; break;
+        case 0x50: s = "Each row has its own value. "; break;
+        default: s = "Unknown storage. "; break;
+    }
+    switch (flag & 0x0F)
+    {
+        case 0: s += "8-bit number"; break;
+        case 1: s += "8-bit signed number"; break;
+        case 2: s += "16-bit number"; break;
+        case 3: s += "16-bit signed number"; break;
+        case 4: s += "32-bit number"; break;
+        case 5: s += "32-bit signed number"; break;
+        case 6: s += "64-bit number"; break;
+        case 7: s += "64-bit signed number"; break;
+        case 8: s += "decimal number"; break;
+        case 9: s += "decimal number, 64-bit"; break;
+        case 10: s += "text"; break;
+        case 11: s += "data (offset and size)"; break;
+        default: s += "unknown type"; break;
+    }
+    return s;
+}
+
+// General CRIWARE knowledge, not traced in the game code.
+string NubAcbColumnNote(string column)
+{
+    if (Strcmp(column, "CueTable") == 0) return "list of cues (playable sounds)";
+    if (Strcmp(column, "CueNameTable") == 0) return "cue names";
+    if (Strcmp(column, "WaveformTable") == 0) return "format of each audio track";
+    if (Strcmp(column, "SynthTable") == 0) return "links cues to audio tracks";
+    if (Strcmp(column, "SequenceTable") == 0) return "order in which tracks play";
+    if (Strcmp(column, "TrackTable") == 0) return "tracks used by sequences";
+    if (Strcmp(column, "TrackEventTable") == 0) return "play commands of tracks";
+    if (Strcmp(column, "SeqCommandTable") == 0) return "volume, pan and other commands of sequences";
+    if (Strcmp(column, "StringValueTable") == 0) return "names used by the other tables";
+    if (Strcmp(column, "AcfReferenceTable") == 0) return "names taken from the global ACF config";
+    if (Strcmp(column, "AcfMd5Hash") == 0) return "checksum of the global ACF config it was made for";
+    if (Strcmp(column, "AwbFile") == 0) return "the audio (AFS2 archive)";
+    if (Strcmp(column, "AcbVolume") == 0) return "volume of the whole cue sheet, 1 = normal";
+    if (Strcmp(column, "Name") == 0) return "cue sheet name";
+    if (Strcmp(column, "VersionString") == 0) return "tool version that made the file";
+    return "";
+}
+
+// One value of a table. valueType is the low half of the column flag.
+typedef struct (u32 valueType, uint64 stringBase, u32 nameOffset)
+{
+    local string ValueName <hidden=true> = ReadString(stringBase + nameOffset);
+    local string ValueText <hidden=true> = "";
+    local string ValueNote <hidden=true> = NubAcbColumnNote(ValueName);
+    switch (valueType)
+    {
+        case 0: u8 Value8 <comment="Value of this column.">; SPrintf(ValueText, "%u", Value8); break;
+        case 1: s8 ValueS8 <comment="Value of this column.">; SPrintf(ValueText, "%d", ValueS8); break;
+        case 2: u16 Value16 <comment="Value of this column.">; SPrintf(ValueText, "%u", Value16); break;
+        case 3: s16 ValueS16 <comment="Value of this column.">; SPrintf(ValueText, "%d", ValueS16); break;
+        case 4: u32 Value32 <comment="Value of this column.">; SPrintf(ValueText, "%u", Value32); break;
+        case 5: s32 ValueS32 <comment="Value of this column.">; SPrintf(ValueText, "%d", ValueS32); break;
+        case 6: u64 Value64 <comment="Value of this column.">; SPrintf(ValueText, "%Lu", Value64); break;
+        case 7: s64 ValueS64 <comment="Value of this column.">; SPrintf(ValueText, "%Ld", ValueS64); break;
+        case 8: f32 ValueFloat <comment="Value of this column.">; SPrintf(ValueText, "%f", ValueFloat); break;
+        case 9: f64 ValueDouble <comment="Value of this column.">; SPrintf(ValueText, "%f", ValueDouble); break;
+        case 10:
+            u32 TextOffset <comment="Where the text starts inside StringTable.">;
+            ValueText = ReadString(stringBase + TextOffset);
+            break;
+        case 11:
+            u32 DataAt <comment="Where the data starts, counted from the start of Data.">;
+            u32 DataLength <comment="Size in bytes. 0 = nothing stored.">;
+            if (DataLength > 0) SPrintf(ValueText, "%u bytes at %u", DataLength, DataAt);
+            else ValueText = "empty";
+            break;
+    }
+    if (Strlen(ValueNote) > 0) ValueText = ValueText + " (" + ValueNote + ")";
+} TNubUtfValue <name=ValueName, read=ValueText, optimize=false>;
+
+typedef struct (uint64 stringBase)
+{
+    local string ColumnName <hidden=true> = "";
+    u8 flag <format=hex, comment=NubUtfColumnType>; //1st StorageFlag, 2nd Type Flag
+    u32 NameOffset <comment="Where the column name starts inside StringTable.">;
+    ColumnName = ReadString(stringBase + NameOffset);
+    if ((flag & 0xF0) == 0x30)
+        struct TNubUtfValue ConstantValue((flag & 0x0F), stringBase, NameOffset) <comment="Value used for every row.">;
+} TNubUtfColumn <name=ColumnName, optimize=false>;
+
 typedef struct
 {
-    char Signature[4];
-    u32 TableSize;
-    u8 I_00; //idk what is that
-    u8 EncodingType;
-    u16 RowOffset;
-    u32 StringOffset;
-    u32 DataOffset;
-    u32 TableNameOffset; //stringsOffset + TabbleNameOffset;
-    u16 ColumnCount;
-    u16 RowLength;
-    u32 RowCount;
-    local int i;
+    char Signature[4] <comment="@UTF marks a CRIWARE table.">;
+    u32 TableSize <comment="Size of the table in bytes, not counting the first 8.">;
+    u8 I_00 <comment="High byte of the format version. Always 0.">;
+    u8 EncodingType <comment="Text encoding: 0 = Shift-JIS, 1 = UTF-8.">;
+    u16 RowOffset <comment="Where Rows starts. This and the next two are counted from the version byte (8 bytes after @UTF).">;
+    u32 StringOffset <comment="Where StringTable starts.">;
+    u32 DataOffset <comment="Where Data starts.">;
+    u32 TableNameOffset <comment="Where the table name starts inside StringTable. The name is Header for a cue sheet.">; //stringsOffset + TabbleNameOffset;
+    u16 ColumnCount <comment="Number of columns (settings) in the table.">;
+    u16 RowLength <comment="Size of one row in bytes.">;
+    u32 RowCount <comment="Number of rows. A cue sheet has 1.">;
+    local int i <hidden=true>;
+    local u32 rowNumber <hidden=true>;
+    local uint64 stringBase <hidden=true> = startof(this) + 8 + StringOffset;
     struct{
         for (i=0; i<ColumnCount;i++){
+            struct TNubUtfColumn Column(stringBase) <comment="One column of the table.">;
+        }
+    }Columns <comment="Name and type of each column.">;
+    FSeek(startof(this) + 8 + RowOffset);
+    struct{
+        for (rowNumber = 0; rowNumber < RowCount; rowNumber++){
             struct{
-              u8 flag; //1st StorageFlag, 2nd Type Flag
-              u32 NameOffset;
-                
-            }Column;
-    };
-    }Columns;
-    
-    
+                for (i=0; i<ColumnCount;i++){
+                    if ((Columns.Column[i].flag & 0xF0) == 0x50)
+                        struct TNubUtfValue Value((Columns.Column[i].flag & 0x0F), stringBase, Columns.Column[i].NameOffset) <comment="One value of the table, named after its column.">;
+                }
+            }Row <optimize=false, comment="Value of every column.">;
+        }
+    }Rows <comment="The values of the table.">;
+    FSeek(stringBase);
+    if (DataOffset > StringOffset)
+        char StringTable[DataOffset - StringOffset] <comment="All names and texts of this table, each ended by a zero byte.">;
 }T_UTF;
+
+// BNSF sound header, big-endian. A looping sound has an extra loop part before the audio.
 typedef struct
 {
-    u32 dataPtr;
-    u32 Size;
+    BigEndian();
+    char   magic[4] <comment="BNSF marks a Namco IS14 sound.">;
+    uint32 file_size <comment="Size of the sound in bytes, not counting the first 8.">;
+    char   format[8] <comment="Audio codec (IS14 = G.722.1C), then the marker sfmt of the format part.">;
+    uint32 format_size <comment="Size of the format part. Always 20.">;
+    uint32 channels <comment="1 = mono, 2 = stereo.">;
+    uint32 sample_rate <comment="Samples per second (Hz).">;
+    uint32 total_samples <comment="Length in samples per channel. Seconds = total_samples / sample_rate.">;
+    uint32 loop_adjust <comment="Probably a small correction of the loop position. 0 when the sound does not loop.">;
+    uint16 block_size <comment="Bytes per audio block, all channels together: 80 or 120 = mono, 240 = stereo.">;
+    uint16 block_samples <comment="Samples per audio block. Always 640.">;
+    if (ReadUInt(FTell()) == 0x6C6F6F70)
+    {
+        char   loop_tag[4] <comment="Marker of the loop part. Only looping sounds have it.">;
+        uint32 loop_size <comment="Size of the loop part. Always 8.">;
+        uint32 loop_start <comment="Sample where the loop begins.">;
+        uint32 loop_end <comment="Sample where playback jumps back to loop_start.">;
+    }
+    char   data_tag[4] <comment="Marker of the audio part, always sdat.">;
+    uint32 data_size <comment="Size of the compressed audio in bytes.">;
+    LittleEndian();
+} TNubBnsfHeader;
+typedef struct
+{
+    u32 dataPtr <comment="Where the entry starts, counted from EntryCount.">;
+    u32 Size <comment="Size of the entry in bytes.">;
 } TToneEntry;
+// How the game walks a random sound list, in order. Previous = the entry just before.
+// Code: S4 0x140E53950, NX nus3::CLinkToneBase::Process 0x7100FF2114.
+typedef enum <u32>
+{
+    RULE_ROLL = 0,                          // roll PlayChance and play
+    RULE_STOP_IF_PREVIOUS_PLAYED = 1,       // otherwise roll and play
+    RULE_STOP_UNLESS_PREVIOUS_PLAYED = 2,   // otherwise roll and play (layers on top of it)
+    RULE_WAIT_FOR_PREVIOUS = 3              // wait while the previous sound plays, then roll and play
+} TTonePlayRule;
+
+typedef enum <u32> { TONE_SOUND = 0, TONE_RANDOM_LIST = 1 } TToneKind;
+
+// One sound of an old NUB bank. The nus3 library converts it to its own settings in
+// CNUS2BankParser::CreateToneInit (NX 0x7100FF4C18 / S4 0x140E5F7C0); fields that function
+// skips are marked as never read.
 typedef struct
 {
-    u32 EntryID;
-    u32 unk_flag;
-    float PlayChance;
-    u32 ToneID<read=ReadToneNameIndex>;
+    local string ToneText <hidden=true> = "";
+    char CodecName[4] <comment="Audio format of the sound. Always is14 in stock files. Never read by the game.">;
+    u32 BankId <comment="Same number as BankId in the header.">;
+    u32 ToneId <comment="Number of this sound inside the bank, counted from 0. The game plays sounds by this number.">;
+    u32 Unused0C <comment="Never read by the game. Always 7.">;
+    u32 Unused10 <comment="Never read by the game. 0 or 1.">;
+    u32 AudioDataSize <comment="Size of the audio data in bytes.">;
+    u32 AudioDataOffset <comment="Where the audio starts, counted from the start of AudioData at the end of the bank.">;
+    u32 CodecHeaderSize <comment="Size of CodecHeader below: 48 bytes, or 64 for a looping sound.">;
+    BigEndian();
+    u32 LoopStartCopy <comment="Loop start in samples. Never read by the game, which uses CodecHeader. 0 = start or no loop.">;
+    u32 LoopEndCopy <comment="Probably an estimate of the loop end in samples: often equal to loop_end in CodecHeader. Never read by the game.">;
+    LittleEndian();
+    u32 HasLoopCopy <comment="1 = the sound loops. Never read by the game, which looks for a loop part in CodecHeader.">;
+    s32 ChainCount <comment="How many more sounds follow in the chain that starts here. 0 = just this sound. Ignored if PlayChance is below 100.">;
+    s32 NextToneId <comment="Next sound of the chain. -1 = none.">;
+    f32 Volume <comment="Decibels. 0 = as recorded, -6 = about half as loud.">;
+    f32 LfeLevel <comment="How much of the sound goes to the subwoofer, in decibels. -90 or lower = none.">;
+    s32 Pitch <comment="Cents: 100 = 1 semitone, 1200 = 1 octave. 0 = unchanged.">;
+    f32 PanAngle <comment="Direction in degrees. 0 = front, 180 = behind.">;
+    f32 StereoSpread <comment="Stereo sounds only: degrees that move the left and right channel apart. 0 = as recorded.">;
+    f32 Unused48 <comment="Never read by the game. Always 1.">;
+    u32 StartDelay <comment="Milliseconds to wait before the sound starts.">;
+    u32 Unused50 <comment="Never read by the game. Always 0.">;
+    u32 DistanceCurveId <comment="Which distance curve of the sound config to use (how the sound fades with distance). Always 0 in stock files.">;
+    f32 LowPassFilter <comment="0-1. 1 = off; lower values cut high frequencies.">;
+    f32 HighPassFilter <comment="0-1. 1 = off; lower values cut low frequencies.">;
+    u32 GroupId <comment="Sound group in the sound config (volume and limits). The parent groups of that group are added too.">;
+    u32 CategoryId <comment="Second sound group, from the category list of the sound config. 0 or 10 in stock files.">;
+    u32 Unused68 <comment="Never read by the game. Always 0.">;
+    f32 EffectSend <comment="Level sent to the FxBus effect bus (for example reverb), in decibels. -90 or lower = none.">;
+    s32 Priority <comment="Below 1000 = low, 1000 = normal, above 1000 = high. Decides which sound is dropped when too many play.">;
+    u32 PlayChance <comment="Chance in percent that this sound plays when it is part of a chain. 100 = always.">;
+    TTonePlayRule PlayRule <comment="How this sound reacts to the previous one in the chain.">;
+    u32 PauseFlags <comment="1 = stops during the pause menu, 2 = silenced when the music is muted. Add them to combine.">;
+    u32 FadeIn <comment="Milliseconds.">;
+    u32 Unused84[2] <comment="Never read by the game. Always 0.">;
+    f32 Unused8C <comment="Never read by the game. 1 when CategoryId is 0, otherwise 0.">;
+    u32 FadeOut <comment="Milliseconds the sound takes to fade when it is stopped.">;
+    u32 Unused94 <comment="Never read by the game. Always 0.">;
+    s32 PitchVariation <comment="Probably a random pitch range in cents. Never read by the Storm 3 and Storm 4 sound code checked.">;
+    f32 VolumeVariation <comment="Probably a random volume range in decibels. Never read by the Storm 3 and Storm 4 sound code checked.">;
+    u32 UnusedA0[2] <comment="Never read by the game. Always 0.">;
+    f32 UnusedA8 <comment="Never read by the game. Always 1.">;
+    s32 UserParam[3] <comment="Free values for the game code, not used by the sound code. Always 0.">;
+    u32 SpeakersetId <comment="Speaker layout from the sound config, also kept as a fourth free value. Always 0.">;
+    if (CodecHeaderSize >= 48)
+        struct TNubBnsfHeader CodecHeader <comment="Header of the BNSF sound. The audio itself is in AudioData.">;
+    SPrintf(ToneText, "%u bytes at %u, volume %.1f dB", AudioDataSize, AudioDataOffset, Volume);
+} TNuccNubOldTone <read=ToneText, optimize=false>;
+
+typedef struct
+{
+    local u64 nubBase <hidden=true> = startof(this);
+    local u32 toneNumber <hidden=true>;
+    u32 FormatVersion <format=hex, comment="Format version. 0x10201 in every stock file; the game rejects other versions.">;
+    u32 Reserved04 <comment="Must be 0, or the game rejects the bank.">;
+    u32 BankId <comment="Number of this bank. The game selects banks by it.">;
+    u32 ToneCount <comment="Number of sounds in the bank.">;
+    u32 AudioStart <comment="Where AudioData starts, counted from the start of the bank.">;
+    u32 AudioSize <comment="Size of AudioData in bytes.">;
+    u32 ToneOffsetsStart <comment="Where ToneOffset starts. Always 32.">;
+    u32 FirstToneStart <comment="Where the first sound entry starts.">;
+    if (ToneCount > 0)
+    {
+        u32 ToneOffset[ToneCount] <comment="Position of each sound entry, counted from the start of the bank.">;
+        struct
+        {
+            for (toneNumber = 0; toneNumber < ToneCount; toneNumber++)
+            {
+                FSeek(nubBase + ToneOffset[toneNumber]);
+                struct TNuccNubOldTone Tone <comment="Settings of one sound.">;
+            }
+        } Tones <comment="Settings of every sound.">;
+    }
+    if (AudioSize > 0)
+    {
+        FSeek(nubBase + AudioStart);
+        u8 AudioData[AudioSize] <comment="Audio of all sounds. Each sound gives its own offset and size.">;
+    }
+} TNuccNubOld;
+
+// Size of a tone entry according to its masks, or -1 when it runs past `size`.
+int64 ToneMaskSize(int64 start, int64 size)
+{
+    local int64 pos = start + 4;
+    local int64 end = start + size;
+    local u32 mask0;
+    local u32 mask1 = 0;
+    local u32 mask;
+    local int bit;
+    if (size < 8) return -1;
+    mask0 = ReadUInt(pos);
+    mask = mask0;
+    pos += 4;
+    for (bit = 1; (mask & 0x80000000) != 0; bit++)
+    {
+        if (pos + 4 > end) return -1;
+        mask = ReadUInt(pos);
+        if (bit == 1) mask1 = mask;
+        pos += 4;
+    }
+    for (bit = 0; bit <= 30; bit++)
+    {
+        if (((mask0 >> bit) & 1) == 0) continue;
+        if (pos + 4 > end) return -1;
+        if (bit == 0)
+        {
+            if (ReadUByte(pos) == 0xFF) pos += 4;
+            else pos += (ReadUByte(pos) + 4) & ~3;
+        }
+        else if (bit == 1) pos += 8 + (int64)ReadUInt(pos + 4);
+        else if (bit == 14 || bit == 19) pos += 4 + 4 * (int64)ReadUInt(pos);
+        else if (bit == 15) pos += 4 + 8 * (int64)ReadUInt(pos);
+        else pos += 4;
+    }
+    for (bit = 0; bit <= 30; bit++)
+    {
+        if (((mask1 >> bit) & 1) == 0) continue;
+        if (pos + 4 > end) return -1;
+        if (bit == 8) pos += 4 + 4 * (int64)ReadUInt(pos);
+        else if (bit == 18) pos += 4 + 8 * (int64)ReadUInt(pos);
+        else pos += 4;
+    }
+    if (pos > end) return -1;
+    return pos - start;
+}
+
+typedef struct
+{
+    u32 EntryID <comment="Number of this line in the list. Not used by the game.">;
+    TTonePlayRule PlayRule <comment="What to do depending on whether the previous line played.">;
+    float PlayChance <comment="1 = always, 0.5 = half the time.">;
+    u32 ToneID<read=ReadToneNameIndex, comment="Sound to play: its position in the TONE list of this bank.">;
     
 } TToneRandomizerEntry;
 
 typedef struct{
-    char HeaderName[4];
-    u32 Size;
-    local u64 baseOffset = FTell();
-    u32 EntryCount;
+    char HeaderName[4] <comment="TONE = sounds, DTON = default settings.">;
+    u32 Size <comment="Section size in bytes, not counting the first 8.">;
+    local u64 baseOffset <hidden=true> = FTell();
+    u32 EntryCount <comment="Number of entries. Empty slots count too.">;
     
     
-    TToneEntry ToneOffset[ EntryCount ];
-    local u64 entryOffset;
-    local int j, k;
+    TToneEntry ToneOffset[ EntryCount ] <comment="Position and size of each entry.">;
+    local u64 entryOffset <hidden=true>;
+    local int j <hidden=true>;
+    local int k <hidden=true>;
     struct{
         for ( j = 0; j < EntryCount; ++j )
         {
@@ -300,258 +605,318 @@ typedef struct{
                  && HeaderName[1] == 0x4F
                   && HeaderName[2] == 0x4E
                   && HeaderName[3] == 0x45) //TONE
-                struct TEntryTONE TONE;
+                struct TEntryTONE TONE(ToneOffset[j].Size) <comment="One sound. Empty Slot = unused position.">;
             else if (HeaderName[0] == 0x44
                  && HeaderName[1] == 0x54
                   && HeaderName[2] == 0x4F
                   && HeaderName[3] == 0x4E) //DTON
-                struct TEntryDTON DTON;
+                struct TEntryTONE DTON(ToneOffset[j].Size) <comment="One set of default settings.">; // same layout, used as defaults
             FPop();
     
         }
-    }ToneEntries;
+    }ToneEntries <comment="The entries, in order. The position in this list is the ID of the sound.">;
     
 }TDataTONE;
 
 
-typedef struct{
-    local string EntryName = "Empty Slot";
-    local string readString = "";
-    u32 DTON_ID <read=ReadDTONNameIndex>;
-    u8 flag1[4];
-    u8 flag2[4];
-    if (flag1[0] != 1){
-        u8 name_length;
-        char TONE_NAME[name_length];
-        EntryName = TONE_NAME;
-        if ((name_length+1)%4 != 0)
-            FSkip(4-((name_length+1)%4));
-        u32 EnableRandomizer;
-        if (EnableRandomizer == 1){
-            u32 randomizerSize;
-            int randomizer_flag;
-            u32 randomzierEntryCount;
-            for (k = 0; k <randomzierEntryCount; k++){
-                
-                struct TToneRandomizerEntry RandomizerEntry;
+// A sound entry starts with a template (DTON) index and bit masks. Each set bit
+// adds one value, in bit order. Bit 31 means another mask follows; only the first
+// two are used. Reader: S4 140E5CFE0 nus3::CNUS3BankParser::ParseToneParamSet.
+typedef struct (u32 entrySize)
+{
+    local string EntryName <hidden=true> = "Empty Slot";
+    local string readString <hidden=true> = "";
+    local int64 entryStart <hidden=true> = FTell();
+    local int64 maskSize <hidden=true> = ToneMaskSize(entryStart, entrySize);
+    local u32 back_offset <hidden=true>;
+    local int k <hidden=true>;
+    u32 DTON_ID <read=ReadDTONNameIndex, comment="Default settings to start from. Values not stored below are taken from that DTON entry.">;
+    if (maskSize < 0)
+    {
+        if (entrySize > 4) u8 UnreadableEntry[entrySize - 4] <comment="The entry's masks do not match its size.">;
+    }
+    else
+    {
+        local u32 Mask1 <hidden=true> = 0;
+        u32 Mask0 <format=hex, comment="Which values are stored below, one bit per value in the same order. Do not change it without adding or removing the value.">;
+        if (Mask0 & 0x80000000)
+        {
+            u32 SecondMask <format=hex, comment="Same as Mask0 for the second set of values (from SampleRate on).">;
+            Mask1 = SecondMask;
+            local u32 nextMask <hidden=true> = SecondMask;
+            while (nextMask & 0x80000000)
+            {
+                u32 ExtraMask <format=hex, comment="Further mask, ignored by the game.">;
+                nextMask = ExtraMask;
             }
-            float unk_float[5];
-            int unk;
         }
-        else{
-            u32 SoundOffsetSize;
-            u32 SoundPtr;
-            u32 SoundSize;
-            local u32 back_offset = FTell();
-            FSeek(PACK_OFFSET+8+SoundPtr);
-            if (SoundSize > 0){
-                struct{
+        if (Mask0 & 0x1)
+        {
+            u8 name_length <comment="Length of the name including the closing zero. 255 = no name.">;
+            if (name_length > 0 && name_length < 0xFF)
+            {
+                char TONE_NAME[name_length] <comment="Name the game uses to play this sound.">;
+                EntryName = TONE_NAME;
+                if ((name_length+1)%4 != 0)
+                    FSkip(4-((name_length+1)%4));
+            }
+            else
+                FSkip(3);
+        }
+        if (Mask0 & 0x2)
+        {
+            TToneKind Kind <comment="TONE_SOUND = plays its own audio. TONE_RANDOM_LIST = picks from a list of other sounds.">;
+            u32 KindDataSize <comment="Bytes of the sound pointer or random list that follows.">;
+            back_offset = FTell() + KindDataSize;
+            if (Kind == TONE_RANDOM_LIST && KindDataSize >= 8)
+            {
+                int randomizer_flag <comment="Never read by the game. Always -1.">;
+                u32 randomzierEntryCount <comment="Number of lines in the random list.">;
+                SPrintf(readString, "random list of %d", randomzierEntryCount);
+                for (k = 0; k < randomzierEntryCount; k++)
+                {
+                    struct TToneRandomizerEntry RandomizerEntry <comment="One sound of the random list.">;
+                }
+            }
+            else if (Kind == TONE_SOUND && KindDataSize >= 8)
+            {
+                u32 SoundPtr <comment="Where the audio starts inside PACK, counted from the end of its 8-byte header.">;
+                u32 SoundSize <comment="Audio size in bytes. 0 = silent, nothing plays.">;
+                if (SoundSize > 4 && PACK_OFFSET + 8 + SoundPtr + SoundSize <= FileSize())
+                {
+                    FSeek(PACK_OFFSET+8+SoundPtr);
+            struct{
                 BigEndian();
-                char   magic[4];
-                
+                char   magic[4] <comment="Audio format. BNSF = Namco IS14 sound.">;
                 if (magic[0] == 0x42
                  && magic[1] == 0x4E
                   && magic[2] == 0x53
                   && magic[3] == 0x46) //BNSF
-                  {
-                    
-                    uint32 file_size;           // BE; total file size in bytes
-                    char   format[8];           // "IS14\0\0\0\0" or "IS22\0\0\0\0" (varies per game)
-                    uint32 flags;               // often 0x00000000 or 0x00000001 (stream/packing flags)
-                    uint32 channels;            // 1 or 2 most commonly
-                    uint32 sample_rate;         // 32000 for IS14C; 48000 for IS22/G.719 is common, varies by title
-                    uint32 total_samples;       // total PCM samples (per channel)
-                    uint32 loop_start;          // 0 or -1 (0xFFFFFFFF) when no loop
-                    uint32 loop_end;            // total_samples when looping to end, else 0/-1 when no loop
-                    char   codec4cc[4];         // often repeats "IS14"/"IS22" or short code used by engine
-                    uint32 data_size;           // size of following raw stream bytes
-                    
-                    
+                {
+                    uint32 file_size <comment="Size of the sound in bytes, not counting the first 8.">;
+                    char   format[8] <comment="Audio codec (IS14 = G.722.1C), then the marker sfmt of the format part.">;
+                    uint32 format_size <comment="Size of the format part. Always 20.">;
+                    uint32 channels <comment="1 = mono, 2 = stereo.">;
+                    uint32 sample_rate <comment="Samples per second (Hz).">;
+                    uint32 total_samples <comment="Length in samples per channel. Seconds = total_samples / sample_rate.">;
+                    uint32 loop_adjust <comment="Probably a small correction of the loop position. 0 when the sound does not loop.">;
+                    uint16 block_size <comment="Bytes per audio block, all channels together: 80 or 120 = mono, 240 = stereo.">;
+                    uint16 block_samples <comment="Samples per audio block. Always 640.">;
+                    if (ReadUInt(FTell()) == 0x6C6F6F70)
+                    {
+                        char   loop_tag[4] <comment="Marker of the loop part. Only looping sounds have it.">;
+                        uint32 loop_size <comment="Size of the loop part. Always 8.">;
+                        uint32 loop_start <comment="Sample where the loop begins.">;
+                        uint32 loop_end <comment="Sample where playback jumps back to loop_start.">;
+                    }
+                    char   data_tag[4] <comment="Marker of the audio part, always sdat.">;
+                    uint32 data_size <comment="Size of the compressed audio in bytes.">;
+                    if (data_size > 0)
                     struct
                     {
-                        byte rawbytes;
-                    }RawData[data_size];
-                  }
-                  else{
-                      
-                    u8 RawData[SoundSize-4];
-                  }
-                
-                
+                        byte rawbytes <comment="Compressed audio.">;
+                    }RawData[data_size] <comment="Compressed audio.">;
+                }
+                else
+                {
+                    u8 RawData[SoundSize-4] <comment="Audio in a format this template does not know.">;
+                }
                 LittleEndian();
-            }SoundData;
+            }SoundData <comment="Audio of this sound, stored in PACK. Several sounds can share it.">;
+                }
             }
-            
             FSeek(back_offset);
-            float Volume;
-            float PlayOffsetX;
-            float unk_float1;
-            float unk_float2;
-            float unk_float3;
-            float unk_float4;
-            float PlayOffsetY;
-            float unk_float5;
-            int PlayStart;
-            int PlayEnd;
-            int PlayDelay;
-            int unk_val3;
-            int GroupCount;
+        }
+        if (Mask0 & 0x4) float Volume <comment="Decibels. 0 = as recorded, -6 = about half as loud.">;
+        if (Mask0 & 0x8) float PanAngle <comment="Direction in degrees. 0 = front, 180 = behind. Added to the 3D direction. Always 0 in stock files. Formerly VolumeOffset.">;
+        if (Mask0 & 0x10) float Pitch <comment="Cents: 100 = 1 semitone, 1200 = 1 octave. 0 = unchanged.">;
+        if (Mask0 & 0x20) float LowPassFilter <comment="0-1. 1 = off; lower values cut high frequencies.">;
+        if (Mask0 & 0x40) float HighPassFilter <comment="0-1. 1 = off; lower values cut low frequencies.">;
+        if (Mask0 & 0x80) float LfeLevel <comment="How much of the sound goes to the subwoofer, in decibels. -90 = none (normal). Formerly ExtraSpeakerLevel.">;
+        if (Mask0 & 0x100) float CenterSpeaker <comment="0-1: how much front sounds use the center speaker instead of left and right. Always 0 in stock files. Formerly Pan.">;
+        if (Mask0 & 0x200) float PanAmount <comment="0-1. 1 = comes from one direction, 0 = spread evenly over all speakers. Always 1 in stock files.">;
+        if (Mask0 & 0x400) int FadeIn <comment="Milliseconds the sound takes to reach full volume.">;
+        if (Mask0 & 0x800) int FadeOut <comment="Milliseconds the sound takes to fade when it is stopped. Usually 20.">;
+        if (Mask0 & 0x1000) int StartDelay <comment="Milliseconds to wait before the sound starts.">;
+        if (Mask0 & 0x2000) int Priority <comment="1-5, higher = more important. Low ones are dropped first when too many sounds play. Anything else counts as 3. Always 3 in stock files.">;
+        if (Mask0 & 0x4000)
+        {
+            int GroupCount <comment="Number of groups below.">;
+            if (GroupCount > 0)
             struct{
                for (k = 0; k<GroupCount; k++){
-                    u32 GroupID <read=ReadGroupNameIndex>; 
-               } 
-            }Groups;
-             
-
-            
-            int channel_count;
-            struct{
-                for (k = 0; k<channel_count; k++){
-                    struct{
-                        int channel_id;  
-                        float Volume; 
-                    }channel_values;
-                }
-            }channels;
-            
-            int unk_val6;
-            float unk_val7;
-            float unk_val12;
-            int unk_val13;
-            if (IsFlagBitSet(flag2[0],1))
-                int unk_val14;
-            if (IsFlagBitSet(flag2[0],2))
-                int unk_val15;
-            if (IsFlagBitSet(flag2[0],3))
-                int unk_val16;
-            if (IsFlagBitSet(flag2[0],4)){
-                int sample_rate;
-                SPrintf( readString, "sample_rate: %d", sample_rate);
-            }
-            if (IsFlagBitSet(flag2[0],5))
-                enum ChannelList channel_type <read=GetChannelType>;
-            if (IsFlagBitSet(flag2[0],6)){
-                int total_samples1;
-                int channel_id1; //not sure
-            }
-            
-            if (IsFlagBitSet(flag2[0],7))
-                int total_samples2;
-            if (IsFlagBitSet(flag2[0],2))
-                int unk_val18;
-            int channel_id2;
-            int unk_val20; //Waiting for sound to finish if set that and next value to 1
-            int unk_val21; //Waiting for sound to finish if set that and previous value to 1
-            
-            if (IsFlagBitSet(flag2[1],3))
-                int EnableOverlay;
+                    u32 GroupID <read=ReadGroupNameIndex, comment="Sound group (see GRP). Sets volume, pause, mute and voice limit, and adds to the effect sends.">;
+               }
+            }Groups <comment="Groups this sound belongs to.">;
         }
-        
+        if (Mask0 & 0x8000)
+        {
+            int EffectSendCount <comment="Number of outputs below.">;
+            if (EffectSendCount > 0)
+            struct{
+                for (k = 0; k<EffectSendCount; k++){
+                    struct{
+                        int Bus <comment="Output bus of the sound config: 0 = main output, others are effects such as reverb. In DTON entries this is leftover garbage.">;
+                        float Level <comment="Decibels. -90 = off, 0 = full.">;
+                    }Send <comment="One output and its level.">;
+                }
+            }EffectSends <comment="Where the sound is sent and how loud.">;
+        }
+        if (Mask0 & 0x10000) int DistanceCurveId <comment="Which distance curve of the sound config to use (how volume, filters and sends change with distance). Usually 9. Formerly GroupId.">;
+        if (Mask0 & 0x20000) float Unused17 <comment="Skipped by the game. Always 1.">;
+        if (Mask0 & 0x40000) float DopplerAmount <comment="Pitch change of moving sounds. 1 = normal, 0 = none.">;
+        if (Mask0 & 0x80000)
+        {
+            int ListCount19 <comment="Number of values below. Not in any stock file.">;
+            if (ListCount19 > 0) int List19[ListCount19] <comment="Unknown: loaded, but no code that uses it was found.">;
+        }
+        if (Mask0 & 0x100000) float StereoSpread <comment="Stereo sounds only: degrees that move the left and right channel apart. 0 = as recorded.">;
+        if (Mask0 & 0x200000) int RandomizerId <comment="Random variation of volume, pitch, filters or delay, rolled at each play. Number of a set in the sound config, -1 = none.">;
+        if (Mask0 & 0x400000) int UserParam0 <comment="Free value 1 for the game code, not used by the sound code. Always 0 in stock files.">;
+        if (Mask0 & 0x800000) int UserParam1 <comment="Free value 2 for the game code, not used by the sound code. Always 0 in stock files.">;
+        if (Mask0 & 0x1000000) int UserParam2 <comment="Free value 3 for the game code, not used by the sound code. Always 0 in stock files.">;
+        if (Mask0 & 0x2000000) int UserParam3 <comment="Free value 4 for the game code, not used by the sound code. Always 0 in stock files.">;
+        if (Mask0 & 0x4000000) int ChannelmapId <comment="Which channel to speaker map of the sound config to use. -1 = the normal one (all stock files).">;
+        if (Mask0 & 0x8000000) float Value27 <comment="Unknown: loaded, but no code that uses it was found. Always 1 in stock files.">;
+        if (Mask0 & 0x10000000) int RepeatBlockTime <comment="Milliseconds during which the sound cannot start again once MaxCopies is reached. With MaxCopies 0: after every play. 0 = off.">;
+        if (Mask0 & 0x20000000) int NoDirectionPan <comment="1 = a 3D sound does not pan toward its position. Any other value = it does.">;
+        if (Mask0 & 0x40000000) int FadeWhenDropped <comment="When too many sounds play and this one is dropped: 1 = fades out, 0 = cut off at once.">;
+        if (Mask1 & 0x1) int SampleRate <comment="Samples per second (Hz). Should match the sound data.">;
+        if (Mask1 & 0x2) enum ChannelList ChannelType <comment="Number of channels. Should match the sound data.">;
+        if (Mask1 & 0x4) int LengthSamples <comment="Length in samples per channel. Seconds = LengthSamples / SampleRate. 0 = taken from the sound data.">;
+        if (Mask1 & 0x8) int LoopStart <comment="Loop start in samples, used for markers. The loop itself comes from the sound data. 0 = no loop or loops from the start.">;
+        if (Mask1 & 0x10) int LoopEnd <comment="Loop end in samples, used for markers. The loop itself comes from the sound data.">;
+        if (Mask1 & 0x20) float SurroundRadius <comment="Closer than this distance a 3D sound spreads over all speakers. 0 = use the value of the distance curve.">;
+        if (Mask1 & 0x40) int StartPosition <comment="Milliseconds of the sound to skip: playback starts this far in. 0 = from the beginning. Formerly ExtraStartDelay.">;
+        if (Mask1 & 0x80) int LoopState <comment="Tells the game whether this counts as a looping sound: 1 = yes, 0 = no, -1 = look in the sound data. The loop itself is always in the sound data.">;
+        if (Mask1 & 0x100)
+        {
+            int ListCount1_8 <comment="Number of values below. Normally 3. Not in any stock file.">;
+            if (ListCount1_8 > 0) int MarkerInfo[ListCount1_8] <comment="Marker points of the sound: offset inside MARK, size in bytes, number of markers.">;
+        }
+        if (Mask1 & 0x200) int MaxPlayTime <comment="Milliseconds after which the sound is stopped. 0 = no limit.">;
+        if (Mask1 & 0x400) int SpeakersetId <comment="Which speaker layout of the sound config to use. -1 = the normal one.">;
+        if (Mask1 & 0x800) int MaxCopies <comment="How many copies of this sound can play at the same time. 0 = no limit.">;
+        if (Mask1 & 0x1000) int RefuseWhenFull <comment="When MaxCopies is reached: 0 = the new copy still plays and an old one is dropped, 1 = the new copy does not play.">;
+        if (Mask1 & 0x2000) int PlayerSlot <comment="Which of the voice limits of its character (sound player) counts this sound. 0 or 1 in stock files.">;
+        if (Mask1 & 0x4000) int No3D <comment="1 = ignore distance and direction even when the sound is attached to a 3D position. 0 = normal.">;
+        if (Mask1 & 0x8000) int DirectivityId <comment="Storm 3 code only: how the sound changes with the way its source faces. -1 = none. Storm 4 does not read it.">;
+        if (Mask1 & 0x10000) int StopWhenInaudible <comment="Storm 3 code only: not 0 = put the sound on hold while louder sounds cover it. Storm 4 does not read it.">;
+        if (Mask1 & 0x20000) int Value1_17 <comment="Unknown: Storm 3 code loads it, no use was found. Storm 4 does not read it.">;
+        if (Mask1 & 0x40000)
+        {
+            int InsertEffectCount <comment="Storm 3 code only: number of effects placed on this sound. Only the first 4 are used.">;
+            if (InsertEffectCount > 0) int InsertEffect[InsertEffectCount * 2] <comment="Two numbers per effect: effect ID and preset ID, both from the sound config. -1 = none.">;
+        }
+        if (Mask1 & 0x80000) int Value1_19 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x100000) int Value1_20 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x200000) int Value1_21 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x400000) int Value1_22 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x800000) int Value1_23 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x1000000) int Value1_24 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x2000000) int Value1_25 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x4000000) int Value1_26 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x8000000) int Value1_27 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x10000000) int Value1_28 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x20000000) int Value1_29 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (Mask1 & 0x40000000) int Value1_30 <comment="Not read by Storm 3 or Storm 4. Not in any stock file.">;
+        if (exists(SampleRate)) SPrintf(readString, "sample_rate: %d", SampleRate);
+        if (FTell() < entryStart + entrySize)
+            u8 EntryPadding[entryStart + entrySize - FTell()] <comment="Padding, ignored by the game.">;
     }
-}TEntryTONE<name=EntryName, read=readString>;
-
-
-typedef struct{
-    local string EntryName = "Empty Slot";
-    local string readString = "";
-    u32 ID;
-    u8 flag[4];
-    u8 unk_val[4];
-    if (flag[0] != 1){
-        u8 name_length;
-        char TONE_NAME[name_length];
-        EntryName = TONE_NAME;
-        if ((name_length+1)%4 != 0)
-            FSkip(3-((name_length)%4));
-
-        
-    }
-}TEntryDTON<name=EntryName, read=readString>;
+}TEntryTONE<name=EntryName, read=readString, optimize=false>;
 
 
 typedef struct
 {
-    char HeaderName[4];
-    u32 Size;
+    char HeaderName[4] <comment="Always PROP.">;
+    u32 Size <comment="Section size in bytes, not counting the first 8.">;
+    u32 Unused08 <comment="Never read by the game. Always 0.">;
+    u32 PartsMask <format=hex, comment="Which values follow, one bit per value. Always 0xF1 in stock files.">;
+    if (PartsMask & 0x1) u32 FormatVersion <format=hex, comment="Bank format version. The game only loads version 3 (0x30000).">;
+    if (PartsMask & 0x10)
+    {
+        u8 project_name_length <comment="Length of ProjectName including the closing zero.">;
+        if (project_name_length > 0) char ProjectName[project_name_length] <comment="Name of the sound project.">;
+        if (project_name_length % 4 != 3) char ProjectNamePadding[3 - (project_name_length % 4)] <hidden=true>;
+    }
+    if (PartsMask & 0x20) u32 ProjectVersionMajor <comment="Probably the main version of the sound project. Only reported by the sound code. Always 0.">;
+    if (PartsMask & 0x40) u32 ProjectVersionMinor <comment="Probably the revision of the sound project: it grows with the date. Only reported by the sound code.">;
+    if (PartsMask & 0x80)
+    {
+        u8 date_length <comment="Length of ExportDate including the closing zero.">;
+        if (date_length > 0) char ExportDate[date_length] <comment="Date and time the bank was made.">;
+        if (date_length % 4 != 3) char ExportDatePadding[3 - (date_length % 4)] <hidden=true>;
+    }
+} TDataPROP;
+
+typedef struct
+{
+    char HeaderName[4] <comment="Always BINF.">;
+    u32 Size <comment="Section size in bytes, not counting the first 8.">;
     FSkip(4);
-    u32 unk1;
-    u8 name_length;
-    char name[name_length];
-    local u64 baseOffset = FTell();
+    u32 PartsMask <format=hex, comment="Which values follow: 1 = name, 2 = bank ID. Always 3.">;
+    u8 name_length <comment="Length of the name including the closing zero.">;
+    char name[name_length] <comment="Name of the bank. The game finds the bank by it.">;
+    local u64 baseOffset <hidden=true> = FTell();
     char Padding[3-((name_length)%4)]<hidden=true>;
-    u32 FileID;
+    u32 FileID <comment="ID of the bank. Should be different for every bank loaded at the same time, because the game can look banks up by it.">;
 } TDataBINF;
 
 typedef struct
 {
-    local int k;
+    local int k <hidden=true>;
     
-    char HeaderName[4];
-    u32 Size;
-    local u32 start_offset = FTell();
-    u32 entryCount;
+    char HeaderName[4] <comment="Always GRP.">;
+    u32 Size <comment="Section size in bytes, not counting the first 8.">;
+    local u32 start_offset <hidden=true> = FTell();
+    u32 entryCount <comment="Number of group names.">;
     struct{
         struct{
-            u32 pointer;
-            u32 size;
-        }entry[entryCount];
-    }Pointers;
+            u32 pointer <comment="Where the entry starts, counted from entryCount.">;
+            u32 size <comment="Size of the entry in bytes.">;
+        }entry[entryCount] <comment="Position and size of one group name.">;
+    }Pointers <comment="Position and size of each group name.">;
     struct{
         for (k = 0; k<entryCount; k++){
             struct{
-                local string ent_name = "???";
+                local string ent_name <hidden=true> = "???";
                 FSeek(start_offset+parentof(parentof(this)).Pointers.entry[k].pointer);
-                u32 unk1;
-                u32 unk2;
-                s8 name_length;
+                u32 Unused00 <comment="Always 0.">;
+                u32 PartsMask <format=hex, comment="Which values follow: 1 = name. Always 1.">;
+                s8 name_length <comment="Length of the name including the closing zero. -1 = no name.">;
                 if (name_length>0){
                     
-                    char EntryName[name_length];
-                    char Padding[3-name_length%4];
+                    char EntryName[name_length] <comment="Group name. From the names: VLG = voice limit group, VOG = volume offset group.">;
+                    char Padding[3-name_length%4] <hidden=true>;
                     ent_name = EntryName;
                 }else{
                     
-                    char Padding[3];
+                    char Padding[3] <hidden=true>;
                 }
-            }entry<name=ent_name>;
+            }entry<name=ent_name, comment="One sound group. ??? = unused position.">;
         }
         
-    }Entries;
+    }Entries <comment="The group names. The position in this list is the GroupID used by sounds.">;
 } TDataGRP;
-
-string ReadTDataTone( struct TEntryTONE& value )
-{
-
-    if ( value.sample_rate &&  value.channels)
-    {
-        local int sample_rate = value.sample_rate;
-        local int channels = value.channels;
-
-    }
-
-    return value.readString;
-}
 
 string ReadToneNameIndex( u32& value )
 {
-    local string st = parentof(parentof(parentof(parentof(value)))).ToneEntries.TONE[value].TONE_NAME;
-    return st;
-}
-
-bool IsFlagBitSet(unsigned int flag, int bitIndex)
-{
-    if (bitIndex < 1 || bitIndex > 8) return false;
-    return ( ((flag >> (8 - bitIndex)) & 1) != 0 );
+    if (exists(parentof(parentof(parentof(parentof(value)))).ToneEntries.TONE[value].TONE_NAME))
+        return parentof(parentof(parentof(parentof(value)))).ToneEntries.TONE[value].TONE_NAME;
+    return Str("%u", value);
 }
 
 string ReadGroupNameIndex( u32& value )
 {
-    local string st = parentof(parentof(parentof(parentof(parentof(value))))).GRP_DATA.Entries.entry[value].EntryName;
-    return st;
+    if (exists(parentof(parentof(parentof(parentof(parentof(value))))).GRP_DATA.Entries.entry[value].EntryName))
+        return parentof(parentof(parentof(parentof(parentof(value))))).GRP_DATA.Entries.entry[value].EntryName;
+    return Str("%u", value);
 }
 
 string ReadDTONNameIndex( u32& value )
 {
-    local string st = parentof(parentof(parentof(parentof(value)))).DTON_DATA.ToneEntries.DTON[value].TONE_NAME;
-    return st;
+    if (exists(parentof(parentof(parentof(parentof(value)))).DTON_DATA.ToneEntries.DTON[value].TONE_NAME))
+        return parentof(parentof(parentof(parentof(value)))).DTON_DATA.ToneEntries.DTON[value].TONE_NAME;
+    return Str("%u", value);
 }

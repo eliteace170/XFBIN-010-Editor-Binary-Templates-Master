@@ -1,64 +1,62 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: ev.bt
+// Purpose: <characode>_ev: sounds played by battle animations. Record size 0xCA.
+// All values after the size word are little-endian, including the location and loop fields.
 //------------------------------------------------
+#ifndef CC2_EV_BT
+#define CC2_EV_BT
 
-typedef struct 
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "soundEventType.bt"
+#endif
 
+typedef struct
 {
-	BigEndian();
+    char SoundName[32];
+    int16 Pan;
+    float Volume;
+    int16 Pitch;
+    float EventType <read=ReadSoundEventType>;
+    int16 Frame;
+    float HighPassFilter <comment="Deprecated.">;
+    float LowPassFilter <comment="Deprecated.">;
+    char SoundXfbin[32];
+    char AnimationName[32];
+    char SpawnBone[32];
+    float LocationX;
+    float LocationY;
+    float LocationZ;
+    int16 Unused1 <comment="Read together with Unused2 as one value that is never used.">;
+    int16 Unused2;
+    int16 DelayResetOnAnimation;
+    int16 Loop;
+    char PlAnm[32];
+} TBattleSoundEvent <read=ReadBattleSoundEvent>;
 
-	uint FileSize;
+string ReadBattleSoundEvent(TBattleSoundEvent &e)
+{
+    local string s;
+    SPrintf(s, "%s @ %s frame %d", e.SoundName, e.PlAnm, e.Frame);
+    return s;
+}
 
-	LittleEndian();
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 FileSize <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + FileSize;
+    uint16 Count;
+    // A few stock files store a count larger than their data.
+    local int64 Events <hidden=true> = (PayloadEnd - FTell()) / 0xCA;
+    if (Count < Events) Events = Count;
+    if (Events > 0)
+        TBattleSoundEvent Sound[Events] <optimize=false>;
+    local int64 Uncounted <hidden=true> = (PayloadEnd - FTell()) / 0xCA;
+    if (Uncounted > 0)
+        TBattleSoundEvent UncountedSound[Uncounted] <optimize=false, comment="Leftover entries after the counted ones. The game ignores them.">;
+} BattleSoundStruct <optimize=false>;
 
-	short Count;
-
-	struct{
-		char SoundPL[32];
-		int16 Pan;
-		float Volume;
-		int16 Pinch;
-		float EventType;
-		int16 SoundDelay; 
-		float HighPassFilter;
-		float LowPassFilter;
-		char SoundXfbin[32];
-		char AnimationName[32];
-		char Hitbox[32];
-		float Location_x;
-		float Location_y;
-		float Location_z;
-		int16 SoundDelayReset;
-		int16 unk; //FadeParam maybe
-		int16 SoundDelayResetAnm; 
-		int16 LoopFlag; 
-		char PL_ANM_String[32];
-		
-	}Sound[Count]<read = SoundPL, optimize = false>;
-
-
-
-	/*
-
-	EventType(float, Enum):
-		SePlay      = 0.0
-		SeStop      = 1.0
-		BgmPlay     = 2.0
-		BgmStop     = 3.0
-		VoicePlay   = 4.0
-		VoiceStop   = 5.0
-		Deprecated1 = 6.0
-		Deprecated2 = 7.0
-		BgmStopFade = 8.0
-
-	*/
-}BattleSoundStruct;
+#endif // CC2_EV_BT

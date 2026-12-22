@@ -1,0 +1,98 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: situationVoice.bt
+// Purpose: situationVoice: voice lines during boss and story battles. Record size 48.
+// S4: 14042B420 CreateVoiceParamTbl, 14042BE0C CtrlVoiceTbl.
+//------------------------------------------------
+#ifndef CC2_SITUATIONVOICE_BT
+#define CC2_SITUATIONVOICE_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int32>
+{
+    SV_FOLLOW_UP = 0,
+    SV_TIME_REACHED = 1,
+    SV_ENEMY_HP_AT_OR_BELOW = 2,
+    SV_PLAYER_HP_AT_OR_BELOW = 3,
+    SV_SCRIPT = 4,
+    SV_PLAYER_SUPPORT1_ENTERS = 5,
+    SV_PLAYER_SUPPORT2_ENTERS = 6,
+    SV_ENEMY_SUPPORT1_ENTERS = 7,
+    SV_ENEMY_SUPPORT2_ENTERS = 8,
+    SV_PLAYER_USES_JUTSU = 9,
+    SV_ENEMY_USES_JUTSU = 10,
+    SV_PLAYER_USES_ULTIMATE = 11,
+    SV_ENEMY_USES_ULTIMATE = 12,
+    SV_PLAYER_JUTSU_HITS = 13,
+    SV_ENEMY_JUTSU_HITS = 14,
+    SV_PLAYER_SUPPORT1_JUTSU_HITS = 15,
+    SV_PLAYER_SUPPORT2_JUTSU_HITS = 16,
+    SV_ENEMY_SUPPORT1_JUTSU_HITS = 17,
+    SV_ENEMY_SUPPORT2_JUTSU_HITS = 18,
+    SV_PLAYER_PLAYS_ANIMATION = 19,
+    SV_ENEMY_PLAYS_ANIMATION = 20,
+    SV_PLAYER_CAN_AWAKEN = 21,
+    SV_ENEMY_CAN_AWAKEN = 22,
+    SV_PLAYER_AWAKENS = 23,
+    SV_ENEMY_AWAKENS = 24,
+    SV_PLAYER_SUPPORT2_OUT = 25,
+    SV_RIGHT_AWAY = 26,
+    SV_PLAYER_IDLE = 27
+} TSituationTrigger;
+
+typedef enum <int32>
+{
+    SV_OPT_NONE = 0,
+    SV_OPT_WAIT_VALUE_FRAMES = 1,
+    SV_OPT_SUPPORT2_LEAVES_AFTER_LINE = 26,
+    SV_OPT_JUTSU_NUMBER_IS_VALUE = 28
+} TSituationOption;
+
+typedef struct
+{
+    int32 Battle <comment="9999 = belongs to the battle above.">;
+    int32 Part;
+    TSituationTrigger Trigger <comment="0 plays after the line above. 27: the player has not attacked for Value frames.">;
+    TSituationOption Option;
+    int32 Value <comment="Frames, health, animation or jutsu number, depending on Trigger and Option.">;
+    int32 CharacodeId <comment="Only for this character; 0 = any.">;
+    TBinString MessageId;
+    int32 Display <comment="0 = 100 frames, anything else = 120.">;
+    int32 LineMode;
+    int32 Priority;
+    int32 Played <comment="Set by the game while running; the stored value is unused.">;
+} TSituationVoice <read=ReadSituationVoice, optimize=false>;
+
+string ReadSituationVoice(TSituationVoice &e)
+{
+    local string s;
+    SPrintf(s, "Battle %d part %d: %s", e.Battle, e.Part, ReadBinString(e.MessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TSituationVoice Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} situationVoice <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+situationVoice Data;
+#endif
+
+#endif // CC2_SITUATIONVOICE_BT

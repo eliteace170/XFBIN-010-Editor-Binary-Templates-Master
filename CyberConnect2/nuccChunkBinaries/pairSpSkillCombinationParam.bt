@@ -1,78 +1,55 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: pairSpSkillCombinationParam.bt
+// Purpose: pairSpSkillCombinationParam: team ultimates. Record size 0x70.
+// Entry order matters: the game refers to entries by position.
 //------------------------------------------------
+#ifndef CC2_PAIRSPSKILLCOMBINATIONPARAM_BT
+#define CC2_PAIRSPSKILLCOMBINATIONPARAM_BT
 
-typedef struct 
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
 {
-    BigEndian();
-    uint Size;
+    TBinString NameMessageId;
+    uint32 UltimateIndex <comment="Index into the game's own table of 47 team ultimates.">;
+    float Unused1 <comment="Never read by the game.">;
+    float Unused2 <comment="Never read by the game.">;
+    uint32 TeamSize;
+    TBinBool SupportsAnimate;
+    TBinBool UseSharedAnimationFile;
+    uint32 CharacodeId[20];
+} TPairSpSkill <read=ReadPairSpSkill, optimize=false>;
 
-    LittleEndian();
-
-    uint Version;
-    uint Count;
-
-    uint64 FirstPointer <hidden= true>;
-
-    local int i;
-    local int Pos;
-
-    struct{
-        uint64 Offset;
-        
-        Pos = FTell();
-        FSeek(Offset + Pos - 8);
-        string UnionID;
-        
-        FSeek(Pos);
-        
-
-        uint Index;
-        float d;
-        float e;
-        uint AmountOfCharacters;
-        uint64 g;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-        uint CharaCode <format = hex>;
-
-        }
-        Section[Count] <optimize = false, read = Str("%s Index %d", UnionID, Index)>;
-        
-        local int headerSize = 20;  
-        local int sectionSize = 112;  
-        local int remainingDataSize = Size - headerSize - (sectionSize * Count);  // Calculate remaining size
-        
-        
-        struct {
-            uchar Data[remainingDataSize +4];  // Adjust size dynamically based on remaining data
-        } extradata <optimize = false>;
+string ReadPairSpSkill(TPairSpSkill &e)
+{
+    local string s;
+    SPrintf(s, "%s (ultimate %u)", ReadBinString(e.NameMessageId), e.UltimateIndex);
+    return s;
 }
-pairSpSkillCombinationParam <optimize= false>;
 
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TPairSpSkill Section[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} pairSpSkillCombinationParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+pairSpSkillCombinationParam Data;
+#endif
+
+#endif // CC2_PAIRSPSKILLCOMBINATIONPARAM_BT

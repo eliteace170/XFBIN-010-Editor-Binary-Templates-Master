@@ -1,0 +1,86 @@
+// Older character record, one per file: the leftover spc\*basprm.bin.xfbin files.
+// The current layout is duelPlayerParam.bt; both use chunk names ending in prm_bas,
+// and one old size (0x2F8) equals the current one. Old records have 103 at +0x68.
+// Fields were identified by comparing 69 characters with the current Storm 4 table.
+// Sizes: 0x284 (2izm, 2kra, 2ktt), 0x2F8, 0x2FA, 0x308.
+#ifndef DUEL_PLAYER_PARAM_OLD_BT
+#define DUEL_PLAYER_PARAM_OLD_BT
+
+typedef struct
+{
+    char Code[8];
+} TOldBasModel <read=Str("%s", this.Code)>;
+
+typedef struct
+{
+    char ItemCode[30] <comment="BATTLE_ITEMnn or an item number.">;
+    int16 Count;
+} TOldBasItem <read=Str("%s x%d", this.ItemCode, this.Count)>;
+
+typedef struct
+{
+    char Name[16] <comment="For example c_jyu_149. ? or empty = none.">;
+} TOldBasJutsu <read=Str("%s", this.Name)>;
+
+typedef struct
+{
+    float RunSpeed;
+    float ChakraDashSpeed;
+    int16 NinjaDashSpeed;
+    int16 NinjaDashTime;
+    int16 ChakraDashTime;
+    int16 DashTrackTime;
+    float DashTurnRate;
+} TOldBasAwakeMove;
+
+typedef struct
+{
+    BigEndian();
+    uint FileSize;
+    LittleEndian();
+    local int64 recordStart <hidden=true> = FTell();
+    local int isShort <hidden=true> = FileSize < 0x2F8;
+
+    TOldBasModel BaseModels[8] <optimize=true>;
+    TOldBasModel AwakeModels[2] <optimize=true, comment="Second group of model codes; the awakened role is inferred from its position.">;
+    char Support1[8];
+    char Support2[8];
+
+    int16 Height;
+    int16 VictoryHeight;
+    int16 BodyRadius;
+    int16 DamageRadius;
+    int ParamVersion <comment="103 in every old record.">;
+
+    float RunSpeed;
+    float ChakraDashSpeed;
+    float Rates[6] <comment="0 or 1 in every file. Probably the damage and guard multipliers of the current record; the order was not confirmed.">;
+    int Unknown8C[6] <comment="Zero in every file.">;
+    char AwakeCondition[16];
+    int UnknownB4[2];
+    char PartnerModel[8] <comment="Second model code, for example 2nrv for 2nrt.">;
+    int16 UnknownC4;
+    int16 UnknownC6 <comment="0, 1 or 2.">;
+
+    int16 NinjaDashSpeed;
+    int16 NinjaDashTime;
+    int16 ChakraDashTime;
+    int16 DashTrackTime;
+    float DashTurnRate;
+    if (isShort) float UnknownD4[8];
+    else float UnknownD4[10];
+
+    TOldBasItem Items[8] <optimize=true, comment="The first four are the item slots; the last four are empty or placeholders.">;
+    if (isShort) TOldBasJutsu Jutsu[6] <optimize=true>;
+    else TOldBasJutsu Jutsu[12] <optimize=true>;
+
+    TOldBasAwakeMove AwakeSettings;
+    if (isShort) int16 UnknownTail[8];
+    else int16 UnknownTail[14] <comment="0, or values such as 400 and 499.">;
+    float AwakeLife <comment="30-60. Inferred: the current record stores the awakening health limit in the same range.">;
+    int UnknownEnd[2];
+    if (FTell() < recordStart + FileSize)
+        ubyte ExtraData[recordStart + FileSize - FTell()];
+} duelPlayerParamOld <optimize=false>;
+
+#endif

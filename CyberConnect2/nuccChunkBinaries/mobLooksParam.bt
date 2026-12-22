@@ -1,0 +1,118 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: mobLooksParam.bt
+// Purpose: mobLooksParam: models of adventure characters.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update), Connections. Version 1000/1002. Record size 0x50.
+#ifndef CC2_MOBLOOKSPARAM_BT
+#define CC2_MOBLOOKSPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString File;
+    TBinString Model;
+    int32 Type;
+    int32 Unused_14 <comment="0 in every stock file.">;
+    TBinString AttachTo;
+} TMobLooksParam_lookspart <read=Read_TMobLooksParam_lookspart, optimize=false>;
+
+string Read_TMobLooksParam_lookspart(TMobLooksParam_lookspart &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.File), ReadBinString(e.Model));
+    return s;
+}
+
+typedef struct
+{
+    TBinString BodyFile;
+    TBinString BodyModel;
+    int32 Param_10;
+    int32 PartCount;
+    int64 PartsOffset <format=hex, comment="Relative to this field.">;
+    TBinString MotionFile;
+    TBinString Motion;
+    int32 Unused_30[4] <comment="0 in every stock file.">;
+    TBinString MotionCharacode;
+    TBinString Characode;
+    TBinString VoiceCharacode;
+    TBinString Sound;
+    TBinString Text_60;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (PartsOffset != 0 && PartCount > 0)
+    {
+        FSeek(startof(PartsOffset) + PartsOffset);
+        TMobLooksParam_lookspart Parts[PartCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TMobLooksParam_looksmodel <read=Read_TMobLooksParam_looksmodel, optimize=false>;
+
+string Read_TMobLooksParam_looksmodel(TMobLooksParam_looksmodel &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.BodyFile), ReadBinString(e.BodyModel));
+    return s;
+}
+
+typedef struct
+{
+    TBinString LooksId;
+    int32 Param_08;
+    int32 Param_0C;
+    int32 Param_10;
+    int32 Param_14;
+    TBinString BodyFile;
+    TBinString MotionFile;
+    TBinString ExtraFile1;
+    TBinString ExtraFile2;
+    int64 ModelOffset <format=hex, comment="Relative to this field.">;
+    TBinString Characode;
+    int32 Param_48;
+    int32 Unused_4C <comment="0 in every stock file.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (ModelOffset != 0)
+    {
+        FSeek(startof(ModelOffset) + ModelOffset);
+        TMobLooksParam_looksmodel Model <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TMobLooksParam <read=Read_TMobLooksParam, optimize=false>;
+
+string Read_TMobLooksParam(TMobLooksParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.LooksId), ReadBinString(e.BodyFile));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TMobLooksParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} mobLooksParam <optimize=false>;
+
+#ifndef XFBIN
+mobLooksParam MobLooksParamData;
+#endif
+
+#endif

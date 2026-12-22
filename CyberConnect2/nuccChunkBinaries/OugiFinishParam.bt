@@ -1,106 +1,180 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// OugiFinishParam.bt - Storm 4 0x90-byte record layout
+// Version 1.0; research and limitations: README.md
+// Included by nuccChunkBinary.bt; instantiated only for OugiFinishParam.
+// ChunkEnd bounds the BE size-prefixed body (or raw LE payload).
 //------------------------------------------------
-typedef struct
-{
-BigEndian();
-uint FileSize;
+local int64 OFP_FileEnd, OFP_TableEnd;
+local int OFP_NullStringCount, OFP_ValidStringCount, OFP_InvalidStringCount;
 
-LittleEndian();
+typedef enum <uint> {
+    ACQUIRE_SHOP = 0,
+    ACQUIRE_AUTOMATIC = 1,
+    ACQUIRE_SECONDARY_COST = 2
+} ACQUISITION_MODE;
+typedef enum <uint> { MATERIALS_OFF = 0, MATERIALS_REQUIRED = 1 } MATERIAL_MODE;
+typedef enum <uint> { GALLERY_VISIBLE = 0, GALLERY_HIDDEN = 1 } GALLERY_VISIBILITY;
+// Only the nonzero/zero conversion is confirmed; purpose not established.
+typedef enum <uint> { FLAG48_FALSE = 0, FLAG48_TRUE = 1 } FLAG48;
 
-int Version;
-uint Count;
-uint64 FirstPointer <hidden= false>;
-local int Pos;
-
-struct{
-uint64 CardSkinOffset <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + CardSkinOffset);
-string CardSkinString;
-FSeek(Pos);
-
-
-uint64 Offset0 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset0);
-string string0;
-FSeek(Pos);
-
-
-uint Index; // in file
-uint OugiIndex;
-
-uint64 Offset2 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset2);
-string ImageName;
-FSeek(Pos);
-
-uint64 Offset3 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset3);
-string XfbinPath;
-FSeek(Pos);
-
-uint64 Offset4 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset4);
-string ImageName2;
-FSeek(Pos);
-
-uint64 Offset5 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset5);
-string ImageName3;
-FSeek(Pos);
-
-uint Cost;
-uint UnlockCondition;
-int unk;
-int unk2;
-
-int64 Offset6 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset6);
-string string6;
-FSeek(Pos);
-
-uint64 Offset7 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset7);
-string string7;
-FSeek(Pos);
-/*
-uint64 Offset8 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset8);
-string string8;
-FSeek(Pos);
-*/
-}OugiFinish[Count]<optimize= false, read= CardSkinString>;
-
-/*
-uint64 Offset8 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset8);
-string string8;
-FSeek(Pos);
-
-uint64 Offset9 <hidden = false>;
-Pos = FTell();
-FSeek(Pos - 8 + Offset9);
-string string9;
-FSeek(Pos);
-*/
+typedef struct {
+    local int64 PointerAddress = FTell();
+    int64 RelativeOffset <format=hex>;
+    local int64 Resume = FTell();
+    local int64 Target = PointerAddress + RelativeOffset;
+    if (RelativeOffset == 0) {
+        OFP_NullStringCount++;
+    } else if (Target < OFP_TableEnd || Target >= OFP_FileEnd) {
+        OFP_InvalidStringCount++;
+        Warning("Invalid string pointer at 0x%LX", PointerAddress);
+    } else {
+        local int64 End = Target;
+        while (End < OFP_FileEnd && ReadUByte(End) != 0) End++;
+        if (End == OFP_FileEnd) {
+            OFP_InvalidStringCount++;
+            Warning("Unterminated string at 0x%LX", Target);
+        } else {
+            FSeek(Target);
+            char Text[End-Target+1];
+            OFP_ValidStringCount++;
+        }
+    }
+    FSeek(Resume);
+} REL_STRING <read=ReadRelativeString>;
+string ReadRelativeString(REL_STRING &p) {
+    if (p.RelativeOffset == 0) return "<null>";
+    if (exists(p.Text)) return p.Text;
+    return "<invalid pointer>";
 }
-OugiFinishParam <optimize = false>;
+
+typedef struct {
+    local int64 RecordStart = FTell();
+    REL_STRING CharacterNameMessage <comment="+00: c_cha_* message key; gallery charaName / shop display name">;
+    // Key format: OUGIFINISH_{character}_{C}_{U}_{F} (uppercase).
+    // C = CostumeSlotId; U = DefaultSpSkillId from ccPlayerSettingParam;
+    // F = requested finish slot (1..4), NOT an unlock-condition number.
+    // Resolver 0x1404B8804 tries, in this exact order:
+    //   1. character_C_U_F     exact costume and default ultimate
+    //   2. character_XX_U_F    costume-independent fallback, same ultimate
+    //   3. character_XX_XX_F   costume/ultimate-independent fallback
+    // There is NO character_C_XX_F probe and no fallback to another F.
+    // Examples:
+    //   XX_00_01: finish 1, default ultimate 0; used if exact C_00_01 is absent.
+    //   00_00_04: finish 4, costume slot 0, default ultimate 0; exact probe.
+    //   XX_XX_02: finish 2; used only if both more-specific probes are absent.
+    // XX is a literal fallback token, not a general wildcard matcher.
+    // Lookup tests collection type 9/key existence, NOT unlock state or files:
+    // a locked exact entry still shadows the fallback entries.
+    // Customization UI treats finish 1 as unlocked; slots 2..4 check the
+    // selected key's saved unlock state. Gallery playback bypasses this lookup.
+    // Before lookup: costume IDs 0x170/0x171 map to 0x19/0x7E; the player
+    // setting redirect at +0x34 is followed once, when positive.
+    // Character aliases: 3guy->2guy, 3klb->2klb, 6skr->2skr,
+    // 6hnt->2hnt, 7nrt->6nrt, 7ssk->6ssk. See SUFFIX_LOOKUP.md for evidence.
+    REL_STRING CollectionKey <comment="+08: character_C_U_F; C=costume slot, U=default ultimate, F=finish 1-4. Priority: exact > XX_U_F > XX_XX_F; existence test, independent of unlock state">;
+    uint VariantIndex_Unconfirmed <comment="+10 -> runtime +60. Observed 0,1,2; exact consumer/purpose unresolved. Not the record index.">;
+    uint Reserved14 <format=hex, comment="+14: not copied by Storm 4 SetInfo; zero in supplied file">;
+    REL_STRING CutInName <comment="+18 -> runtime +68. Cut-in name passed alongside XFBIN path to gallery playback">;
+    REL_STRING CutInXfbinPath <comment="+20 -> runtime +38. Full cut-in XFBIN path used by gallery playback">;
+    REL_STRING CutInResourceName <comment="+28 -> runtime +40. Basename used to load data/spc/{name}.xfbin">;
+    REL_STRING GalleryImageName <comment="+30 -> runtime +48. data/ui/flash/FLASH_PLAT/collect_fin_img/{name}.xfbin">;
+    uint RyoCost <comment="+38 -> runtime +20. Primary shop price">;
+    // OpenConditionId indexes external openConditionParam metadata and a
+    // persistent save bit. It is NOT the suffix F and is NOT itself a boolean.
+    // Save-bit read: 0x14052DACC, byte[save+0xD08+(id>>3)] & (1<<(id&7)).
+    // Initialization 0x14052DE4C sets IDs 0 and 1 enabled by default.
+    // Requests are queued then committed; an enabled condition does not by
+    // itself mean this collection item has been bought/unlocked. AcquisitionMode
+    // and the item's own saved unlock state also participate.
+    // Verified character/costume triggers in supplied entries (0x14052B684):
+    //   277=3kks00, 283=5obt00, 284=5mdr00, 289=4rin00,
+    //   290=6nrt00, 291=5kgy00, 292=6ssk00, 295=5nrt00,
+    //   296=5ssk00, 297=6hnb00, 298=2obx00,
+    //   471=7mtk00, 472=7sln00, 473=7brn00, 475=7nrn00,
+    //   476=7ssx00, 479=4mnr00, 480=7brx01.
+    // Each model code is converted to a costume ID; its character-unlock save
+    // bit must be set before this routine requests the corresponding condition.
+    // DLC-related IDs in supplied entries:
+    //   367: requested by DLC slot 7 update branch (0x1406E6650).
+    //        Availability helper 0x140861FB4 checks slot 7 and version >=5.
+    //   465: requested for version >=1 with DLC slot 0 (0x1406E59EC),
+    //        or DLC slot 9 with IsEnableR2bContents (0x1406E6650).
+    // DLC slot/version numbers are internal; product names are not established.
+    //   491,492: exist in extracted version-1001 openConditionParam (493 rows),
+    //        but their enabling events are UNRESOLVED. Do not label as always on.
+    //        Both use message key collect_infocard_068, which is display metadata,
+    //        not proof of the condition trigger.
+    // Build caveat: researched Storm 4 request routine 0x14052CE10 accepts
+    // only IDs 0..489. The newer metadata alone cannot establish newer triggers.
+    // Keep this field numeric: IDs and external metadata can change by version.
+    uint OpenConditionId <comment="+3C -> runtime +24. Persistent external unlock-condition ID; 0/1 start enabled. Character/DLC triggers documented above; 491/492 triggers unresolved">;
+    ACQUISITION_MODE AcquisitionMode <comment="+40: 0 enters shop; 1 auto-unlock condition route; 2 enters shop only with nonzero SecondaryCost">;
+    uint AcquisitionInfo_Unconfirmed <comment="+44 -> runtime +50 -> gallery row +24 hex. Observed 0,4,5; exact enum labels unresolved">;
+    // SetInfo 0x14052AC74 converts serialized +0x48 to (value != 0), storing
+    // the result at runtime +0x70. The enum labels express only this conversion.
+    // Supplied file: 411 paid entries have 1; 137 free entries have 0.
+    // This is correlation only: no consuming gameplay check has been proven.
+    // Do NOT interpret as PurchaseRequired, IsLocked, or an OpenCondition flag.
+    FLAG48 Flag48_Unconfirmed <comment="+48 -> runtime +70. Zero=false, any nonzero=true. Paid/free correlation observed; gameplay purpose and consumer remain unresolved">;
+    uint CHARACTER_ID <comment="+4C -> runtime +74. Character ID; numeric values depend on game version">;
+    uint SecondaryCost <comment="+50 -> runtime +34. Secondary shop cost; currency name unresolved">;
+    GALLERY_VISIBILITY HideFromGallery <comment="+54 -> runtime +78. Nonzero excludes from gallery list and completion-rate denominator">;
+    MATERIAL_MODE MaterialRequirementMode <comment="+58 -> runtime +7C. Exactly 1 copies the three material requirements into shop item">;
+    uint Reserved5C <format=hex>;
+    REL_STRING Material1Key <comment="+60: COSTUME_MATERIAL_* shop requirement ID">;
+    uint Material1Quantity;
+    uint Reserved6C <format=hex>;
+    REL_STRING Material2Key <comment="+70: second material requirement ID">;
+    uint Material2Quantity;
+    uint Reserved7C <format=hex>;
+    REL_STRING Material3Key <comment="+80: third material requirement ID">;
+    uint Material3Quantity;
+    uint Reserved8C <format=hex>;
+    FSeek(RecordStart + 144);
+} OUGI_FINISH_ENTRY <read=ReadEntry>;
+string ReadEntry(OUGI_FINISH_ENTRY &e) {
+    return ReadRelativeString(e.CollectionKey);
+}
+typedef struct (int64 ChunkEnd) {
+LittleEndian();
+local int64 ChunkStart = FTell();
+OFP_FileEnd = ChunkEnd;
+Assert(ChunkStart >= 0 && OFP_FileEnd >= ChunkStart && OFP_FileEnd <= FileSize(), "Invalid OugiFinishParam chunk bounds");
+local int64 HeaderStart = ChunkStart;
+if (OFP_FileEnd-ChunkStart < 16) { Warning("Truncated header"); FSeek(ChunkEnd); BigEndian(); return; }
+if (ReadUInt(ChunkStart) != 1000) {
+    if (OFP_FileEnd-ChunkStart < 20 || ReadUInt(ChunkStart+4) != 1000) {
+        Warning("Expected OugiFinishParam version 1000; unsupported format"); FSeek(ChunkEnd); BigEndian(); return;
+    }
+    BigEndian();
+    uint PayloadSize <comment="Extraction wrapper: big-endian bytes after this field">;
+    LittleEndian();
+    HeaderStart = ChunkStart+4;
+    Assert(PayloadSize <= OFP_FileEnd-HeaderStart, "OugiFinishParam payload exceeds chunk bounds");
+    OFP_FileEnd = HeaderStart + PayloadSize;
+    if (PayloadSize < 16) { Warning("Truncated OugiFinishParam payload header"); FSeek(ChunkEnd); BigEndian(); return; }
+}
+uint Version;
+uint EntryCount;
+int64 EntriesRelativeOffset <format=hex, comment="Relative to the address of this field, not the file start">;
+local int64 TableStart = HeaderStart + 8 + EntriesRelativeOffset;
+if (TableStart < HeaderStart+16 || TableStart > OFP_FileEnd ||
+    EntryCount > (OFP_FileEnd-TableStart)/144) {
+    Warning("Invalid record table pointer/count"); FSeek(ChunkEnd); BigEndian(); return;
+}
+OFP_TableEnd = TableStart + EntryCount*144;
+OFP_NullStringCount = 0;
+OFP_ValidStringCount = 0;
+OFP_InvalidStringCount = 0;
+
+FSeek(TableStart);
+OUGI_FINISH_ENTRY Entries[EntryCount] <optimize=false>;
+FSeek(OFP_TableEnd);
+if (OFP_TableEnd < OFP_FileEnd) uchar StringPoolAndAlignment[OFP_FileEnd-OFP_TableEnd]
+    <comment="Backing bytes for the strings resolved inside Entries; includes alignment zeroes">;
+Printf("OugiFinishParam: %u entries, stride 0x90, %d strings, %d nulls, %d invalid pointers\n",
+       EntryCount, OFP_ValidStringCount, OFP_NullStringCount, OFP_InvalidStringCount);
+
+FSeek(ChunkEnd);
+BigEndian();
+} OugiFinishParam <optimize=false>;

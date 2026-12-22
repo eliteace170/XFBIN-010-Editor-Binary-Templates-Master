@@ -3,31 +3,42 @@
 //
 //      File: nuccChunkTexture.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkTexture data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Field00/Field06 split into named bytes; all fields explained
 //------------------------------------------------
 
 #include "/../include.h"
 
 typedef struct
 {
-    // NX 0x7101131234 / PC 0x140A74E60 read a 12-byte wrapper, then Size bytes of NUT.
-    u16 Field00 <comment="Only the first byte is copied to the runtime texture flags; full bit meanings are unverified.">;
-    u16 Width;
-    u16 Height;
-    u16 Field06 <comment="Not used by the inspected texture Parse methods; retained verbatim.">;
+    // nuccChunkTexture::Parse (NX 0x7101131234, S4 0x140A74E60) reads this 12-byte
+    // header, then Size bytes of NUT. Models and sprites find the texture by the chunk
+    // name and path, so replacing the image only needs a new NUT plus Size/Width/Height.
+    u8 TextureFlags <format=hex, comment="Unknown: copied to the loaded texture, but no use was found. 0 in all 2095 textures checked.">;
+    u8 Unused01 <format=hex, comment="Never read by the game. Leftover memory from the exporter (often 0x59 or 0x64); 0 in newer files.">;
+    u16 Width <comment="Image width in pixels, used as the size of sprites. Same as the Width of the first image in the NUT; keep both equal.">;
+    u16 Height <comment="Image height in pixels, used as the size of sprites. Same as the Height of the first image in the NUT; keep both equal.">;
+    u16 Unused06 <format=hex, comment="Never read by the game. Leftover memory from the exporter; 0 in newer files.">;
 
-    u32 Size <comment="Embedded NUT byte size, excluding this 12-byte texture wrapper.">;
+    u32 Size <comment="Byte size of the NUT that follows (everything after this 12-byte header).">;
 
     #ifdef NUT
         FPushBase();
         {
-            TNut Nut;
+            TNut Nut <comment="NTP3 texture container with the actual image data. One NUT can hold several images.">;
         }
         FPopBase();
     #else
-        u8 Data[Size];
+        u8 Data[Size] <comment="The NUT (NTP3) texture container, not parsed here.">;
     #endif
-} TNuccTexture;
+} TNuccTexture <read=ReadTNuccTexture>;
+
+string ReadTNuccTexture(TNuccTexture& value)
+{
+    local string str;
+    SPrintf(str, "%d x %d, NUT of %d bytes", value.Width, value.Height, value.Size);
+    return str;
+}

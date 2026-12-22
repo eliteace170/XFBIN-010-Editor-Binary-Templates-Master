@@ -1,531 +1,780 @@
-typedef struct
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: prmParam.bt
+// Purpose: <characode>prm.bin chunks: moveset (_mot, _skl, _spl, _awa ...), jutsu slots, movement, file list and collision.
+// Moveset section: BE size, 'ver0.000', animation count at +0x34, first animation at +0x44.
+// Animation header 0xD4 bytes, event 0x40 bytes, damage block 0x60 bytes.
+//------------------------------------------------
+#ifndef CC2_PRMPARAM_BT
+#define CC2_PRMPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "motionEventInfo.bt"
+#endif
+
+typedef enum <uint16>
 {
-    
-    enum <uint16> MotionFunctions
+    ME_SPSKILL_END_MOVE = 0,
+    ME_SPSKILL_END_MOVE2 = 1,
+    ME_SPSKILL_START_MOVE_BASE_DEF = 2,
+    ME_SET_SKILL_LOOP_TIME = 3,
+    ME_ENABLE_ATTACK_PRIORITY = 4,
+    ME_DISABLE_ATTACK_PRIORITY = 5,
+    ME_ENABLE_ATTACK_PRIORITY_COMMON = 6,
+    ME_DISABLE_ATTACK_PRIORITY_COMMON = 7,
+    ME_SKILL_DAMAGE_RATE = 8,
+    ME_THROUGH_NORMAL_ATTACK_ON = 9,
+    ME_THROUGH_NORMAL_ATTACK_OFF = 10,
+    ME_KAWARIMI_DISTANCE_SET = 11,
+    ME_KAWARIMI_DISTANCE_RESET = 12,
+    ME_SET_AWAKE_CONDITION = 13,
+    ME_SPSKILL_CUTIN_FRAME = 14,
+    ME_NOT_USE_HIT_STOP = 15,
+    ME_USE_HIT_STOP = 16,
+    ME_SET_DODGE_OFFSET = 17,
+    ME_ADD_CONNECTED_MOTION1 = 18,
+    ME_ADD_CONNECTED_MOTION2 = 19,
+    ME_ADD_CONNECTED_MOTION3 = 20,
+    ME_ENEMY_MOTION_SLOW_START = 21,
+    ME_ENEMY_MOTION_SLOW_END = 22,
+    ME_ENEMY_MOTION_AFTERHIT_SLOW_START = 23,
+    ME_ENEMY_MOTION_AFTERHIT_SLOW_END = 24,
+    ME_SPTYPE_ACT_CANCEL_ON = 25,
+    ME_SPTYPE_ACT_CANCEL_OFF = 26,
+    ME_SKILL_CANCEL_START = 27,
+    ME_SKILL_CANCEL_END = 28,
+    ME_FLOATING_ON = 29,
+    ME_FLOATING_OFF = 30,
+    ME_CIR_ACCEL_SET = 31,
+    ME_JUMPVEL_SET = 32,
+    ME_FWDVELOCITY_SET = 33,
+    ME_FWDVELOCITY_SET_INTERP = 34,
+    ME_CIR_VELOCITY_SET = 35,
+    ME_WARP_AROUND_ENEMY = 36,
+    ME_GRAVITY_SET = 37,
+    ME_VELOCITY_RESET = 38,
+    ME_GRAVITY_RESET = 39,
+    ME_VERTICAL_VELOCITY_RESET = 40,
+    ME_FLIGHT_BEGIN = 41,
+    ME_FLIGHT_END = 42,
+    ME_HOMING_SET = 43,
+    ME_WARP_AROUND_ENEMY_RESERVE = 44,
+    ME_WARP_AROUND_ENEMY_EXEC = 45,
+    ME_ATK_SIDE_MOVE = 46,
+    ME_ATK_AIR_HOMING_ON = 47,
+    ME_ATK_AIR_HOMING_OFF = 48,
+    ME_HOMING_MOVE_BEGIN = 49,
+    ME_HOMING_AIR = 50,
+    ME_COMBO_MOVEFORWARD_INIT_ON = 51,
+    ME_COMBO_MOVEFORWARD_INIT_OFF = 52,
+    ME_CIR_VELOCITY_SET2 = 53,
+    ME_ENTRY_EFF_IMPACTLAND = 54,
+    ME_ENTRY_EFF_INOUT_LAND = 55,
+    ME_ENTRY_EFF_CTG = 56,
+    ME_ENTRY_EFF_CTG_SYNC = 57,
+    ME_ENTRY_EFF_CTG_GROUND = 58,
+    ME_ENABLE_DRAW_BODYEFF = 59,
+    ME_DISABLE_DRAW_BODYEFF = 60,
+    ME_DESTROY_EFF = 61,
+    ME_THROW_EFFECT = 62,
+    ME_FOOT_CHAKRA_EFF_ON = 63,
+    ME_FOOT_CHAKRA_EFF_OFF = 64,
+    ME_ENABLE_DRAW_AWAAURA = 65,
+    ME_DISABLE_DRAW_AWAAURA = 66,
+    ME_ENABLE_DRAW_BODYSKILLEFF = 67,
+    ME_DISABLE_DRAW_BODYSKILLEFF = 68,
+    ME_ENABLE_ENEMY_DRAW_AWAAURA = 69,
+    ME_DISABLE_ENEMY_DRAW_AWAAURA = 70,
+    ME_ANMCAMERA_ON = 71,
+    ME_ANMCAMERA_OFF = 72,
+    ME_ANMCAMERA_REVERSE_ON = 73,
+    ME_ANMCAMERA_REVERSE_OFF = 74,
+    ME_SHAKE_CAMERA = 75,
+    ME_SHAKE_CAMERA_VERTICAL = 76,
+    ME_SHAKE_CAMERA_HORIZONTAL = 77,
+    ME_COMBOCAMERA_ON = 78,
+    ME_COMBOCAMERA_OFF = 79,
+    ME_RESET_CAMERA = 80,
+    ME_CAMERA_LOOKAT_SET = 81,
+    ME_CAMERA_LOOKAT_RESET = 82,
+    ME_CORRECT_CAMERA_DIST = 83,
+    ME_CORRECT_CAMERA_DIST_RESET = 84,
+    ME_CHANGE_HUGEAWAKE2_FARCAMERA = 85,
+    ME_CAMERA_LOOKAT_SET_HUGEAWAKE2 = 86,
+    ME_SHAKE_CAMERA_NUM = 87,
+    ME_CAMERARESET_CANCEL_BY_SKILL = 88,
+    ME_ATK_HIT_CAM_QUAKE_ON = 89,
+    ME_ATK_HIT_CAM_QUAKE_OFF = 90,
+    ME_BUNSHIN_ENTRY = 91,
+    ME_BUNSHIN_ENTRY_AT_ENEMY = 92,
+    ME_BUNSHIN_POSITION = 93,
+    ME_BUNSHIN_ATKHIT_ON = 94,
+    ME_BUNSHIN_ATKHIT_OFF = 95,
+    ME_AWAKE2_ATKMARKER_ON = 96,
+    ME_AWAKE2_ATKMARKER_OFF = 97,
+    ME_AWAKE2_AIM_ON = 98,
+    ME_AWAKE2_AIM_OFF = 99,
+    ME_AWAKE3_AIMRESET = 100,
+    ME_AWAKE2_AIM_PARAM = 101,
+    ME_AWAKE3_AIM_ADDOBJECT = 102,
+    ME_CHANGE_HUGEAWAKE2_MIDDLECAMERA = 103,
+    ME_CHANGE_HUGEAWAKE2_MIDDLECAMERA_OFF = 104,
+    ME_CHANGE_HUGEAWAKE2_FARCAMERA_OFF = 105,
+    ME_2DNZ_AWAKE2_SUICIDE = 106,
+    ME_2DNZ_AWAKE2_DODGE = 107,
+    ME_2HDN_AWAKE2_R1_ATK_COUNT_SET = 108,
+    ME_2HDN_AWAKE2_R1_SET_CURSE_MARKER = 109,
+    ME_2HNT_AWAKE2_SET_SKILL_COST = 110,
+    ME_AWAKE2_ROT_CTRL_START = 111,
+    ME_AWAKE2_ROT_CTRL_END = 112,
+    ME_AWAKE2_SET_CHAKRA_DRAIN = 113,
+    ME_SET_AWAKE2_CONDITION = 114,
+    ME_1P2P_DIST_CHECK = 115,
+    ME_3HSM_AWAKE2_ENTRY_WOODDRAGON = 116,
+    ME_3GAR_AWAKE2_L1_AGRD_COUNT_SET = 117,
+    ME_DOWN_LOOP_ENEMY = 118,
+    ME_ACT_FALL = 119,
+    ME_ENEMY_SET_ACTION = 120,
+    ME_ADD_CONDITION_PARAM = 121,
+    ME_DAMAGE_TO_YOURSELF = 122,
+    ME_DOWN_ENEMY_AT_FOOTPOS = 123,
+    ME_ENEMY_MOVE_SELF = 124,
+    ME_ENEMY_MOVE_ENEMY_FOOTPOS = 125,
+    ME_MOVE_CORRECT_T0_POS = 126,
+    ME_SET_ENEMY_POS_DIRC_BY_ANM = 127,
+    ME_ENEMY_MOVE_SELF_COORD = 128,
+    ME_ATK_HIT_HEIGHT = 129,
+    ME_DAMAGE_VALUE_SET = 130,
+    ME_DAMAGE_VALUE_SET_SPSKILL = 131,
+    ME_COMBO_DIRECTION_BEGIN = 132,
+    ME_COMBO_DIRECTION_BEGIN_NOLOCK = 133,
+    ME_COMBO_DIRECTION_END = 134,
+    ME_ATK_HOMING_ON = 135,
+    ME_ATK_HOMING_OFF = 136,
+    ME_ATK_HOMING_ALLRANGE = 137,
+    ME_DAMAGE_SET_DIRECT = 138,
+    ME_DAMAGE_SET_DIRECT_BOTH = 139,
+    ME_ADD_COMBO_COUNTER = 140,
+    ME_SE_ON_CTG = 141,
+    ME_SE_ON_ID = 142,
+    ME_THROW_VOICE1 = 143,
+    ME_VOICE = 144,
+    ME_VOICE_ON_ID = 145,
+    ME_VOICE_ON_ID_NO_AWAKE_ONLY = 146,
+    ME_VOICE_ON_ID_AWAKE_ONLY = 147,
+    ME_DISABLE_ATTACK_VOICE = 148,
+    ME_DISABLE_COMBO_LAST_SE = 149,
+    ME_SET_CAPTION = 150,
+    ME_JOIN_SUPPORT_START = 151,
+    ME_JOIN_SUPPORT_END = 152,
+    ME_PAD_VIBRATION = 153,
+    ME_ENTRY_DUMMY_SKILL_N = 154,
+    ME_ENTRY_DUMMY_SKILL_N_SYNC = 155,
+    ME_ENEMY_CTRL_ON = 156,
+    ME_ENEMY_CTRL_OFF = 157,
+    ME_STIFF_SET = 158,
+    ME_ANM_SPEED_SET = 159,
+    ME_ENTRY_PROJECTILE = 160,
+    ME_ENTRY_CHAKRA_PROJECTILE = 161,
+    ME_ENTRY_ITEM = 162,
+    ME_ENTRY_COMBO_SKILL_N = 163,
+    ME_ENTRY_COMBO_SKILL_N_COORD = 164,
+    ME_ENTRY_SKILL_ANY = 165,
+    ME_ENTRY_SKILL_ANY_COORD = 166,
+    ME_SKILL_CMB_ON = 167,
+    ME_SKILL_CMB_OFF = 168,
+    ME_INPUT_CHARGE = 169,
+    ME_PARTNER_ORDER = 170,
+    ME_WIRE_ON = 171,
+    ME_WIRE_OFF = 172,
+    ME_PARTNER_DRAW_OFF = 173,
+    ME_PARTNER_DRAW_ON = 174,
+    ME_PARTNER_REPLACE = 175,
+    ME_BG_DRAW_ON = 176,
+    ME_BG_DRAW_OFF = 177,
+    ME_BG_BRIGHT_SET = 178,
+    ME_BG_BRIGHT_RESET = 179,
+    ME_COLOR_FILTER_ON = 180,
+    ME_COLOR_FILTER_OFF = 181,
+    ME_CHANGE_AWAKE2STAGE = 182,
+    ME_BODHIT_ON = 183,
+    ME_BODHIT_OFF = 184,
+    ME_DMGHIT_ON = 185,
+    ME_DMGHIT_OFF = 186,
+    ME_ATEMI_ON = 187,
+    ME_ATEMI_OFF = 188,
+    ME_LANDHIT_BEGIN = 189,
+    ME_LANDHIT_END = 190,
+    ME_HIT_PRM_CORRECT_START = 191,
+    ME_HIT_PRM_CORRECT_END = 192,
+    ME_CAPCEL_ATKHIT1_ON = 193,
+    ME_CAPCEL_ATKHIT1_OFF = 194,
+    ME_CAPCEL_ATKHIT2_ON = 195,
+    ME_CAPCEL_ATKHIT2_OFF = 196,
+    ME_CAPCEL_ATKHIT_OBJECT = 197,
+    ME_CAPCEL_ATKHIT3_ON = 198,
+    ME_CAPCEL_ATKHIT3_OFF = 199,
+    ME_CAPCEL_ATKHIT4_ON = 200,
+    ME_CAPCEL_ATKHIT4_OFF = 201,
+    ME_CAPCEL_ATKHIT5_ON = 202,
+    ME_CAPCEL_ATKHIT5_OFF = 203,
+    ME_ATKHIT_OFFSET = 204,
+    ME_ATKHIT2_OFFSET = 205,
+    ME_ATKHIT3_OFFSET = 206,
+    ME_ATKHIT4_OFFSET = 207,
+    ME_ATKHIT5_OFFSET = 208,
+    ME_ATKHIT_ON = 209,
+    ME_ATKHIT_OFF = 210,
+    ME_ATKHIT2_ON = 211,
+    ME_ATKHIT2_OFF = 212,
+    ME_ATKHIT3_ON = 213,
+    ME_ATKHIT3_OFF = 214,
+    ME_ATKHIT4_ON = 215,
+    ME_ATKHIT4_OFF = 216,
+    ME_ATKHIT5_ON = 217,
+    ME_ATKHIT5_OFF = 218,
+    ME_ATK_HIT_SIZE = 219,
+    ME_DRAWOBJ_DISABLE = 220,
+    ME_DRAWOBJ_ENABLE = 221,
+    ME_SCALE_CHANGE = 222,
+    ME_GLARE_NORMAL = 223,
+    ME_GLARE_NEAR = 224,
+    ME_GLARE_ANIM = 225,
+    ME_FOG_CHANGE_BEGIN = 226,
+    ME_FOG_CHANGE_COLOR = 227,
+    ME_FOG_CHANGE_RESET = 228,
+    ME_SET_SUBSITUTION_KEY = 229,
+    ME_ADD_HEIGHT_PLAYER = 230,
+    ME_USE_CHANGE_TEXTURE = 231,
+    ME_FACE_SUBSTITUTION_PARAM = 232,
+    ME_ENABLE_AFTER_ATTACH_OBJ = 233,
+    ME_DISABLE_AFTER_ATTACH_OBJ = 234,
+    ME_ENEMY_DISP_ON = 235,
+    ME_ENEMY_DISP_OFF = 236,
+    ME_USE_ANM_LIGHT_DIRC_BEGIN = 237,
+    ME_USE_ANM_LIGHT_DIRC_END = 238,
+    ME_DAMAGEDIRC_SET = 239,
+    ME_DAMAGEDIRC_SET_COORD = 240,
+    ME_DAMAGEDIRC_SET_COORD_REV = 241,
+    ME_DISPDIRC_REVERSE = 242,
+    ME_LOOK_ENEMY = 243,
+    ME_ENEMY_DISPDIRC_REVERSE = 244,
+    ME_LOOK_TARGET_ENEMY = 245,
+    ME_GUDOUBALL_DRAW = 246,
+    ME_GUDOUBALL_DRAW_OFF = 247,
+    ME_GUDOUBALL_DRAW_ALL = 248,
+    ME_GUDOUBALL_DRAW_OFF_ALL = 249,
+    ME_GUDOUBALL_SET_DMY = 250,
+    ME_GUDOUBALL_SET_INTERPOLATION = 251,
+    ME_GUDOUBALL_SET_INTERPOLATION_ALL = 252,
+    ME_MOT_UPGRADE = 253,
+    ME_MOT_UPGRADE_CANCEL = 254,
+    ME_ATKHIT_OFF_INSTANT = 255,
+    ME_ATKHIT_OFFSET_END_ANM_RESET = 256,
+    ME_ATKHIT2_OFFSET_END_ANM_RESET = 257,
+    ME_ATKHIT3_OFFSET_END_ANM_RESET = 258,
+    ME_ATKHIT4_OFFSET_END_ANM_RESET = 259,
+    ME_ATKHIT5_OFFSET_END_ANM_RESET = 260,
+    ME_GUDOUBALL_RATE_RANDOM = 261,
+    ME_GUDOUBALL_MAX_RATE = 262,
+    ME_FINISH_FRONT_DIRECTION = 263,
+    ME_SMASH_HIT_ON = 264,
+    ME_SMASH_HIT_OFF = 265,
+    ME_SMASH_HIT_OFF_INSTANT = 266,
+    ME_SMASH_HIT_OFFSET = 267,
+    ME_CREATE_DECAL = 268,
+    ME_CREATE_DECAL_LOOP = 269,
+    ME_MINI_KTY_SET_DMY = 270,
+    ME_MINI_KTY_SET_INTERPOLATION = 271,
+    ME_MINI_KTY_SET_INTERPOLATION_ALL = 272,
+    ME_MINI_KTY_RATE_RANDOM = 273,
+    ME_MINI_KTY_MAX_RATE = 274,
+    ME_DELETE_SKILL = 275,
+    ME_MOTION_BLUR_ON = 276,
+    ME_MOTION_BLUR_OFF = 277,
+    ME_CROSS_FADE_START = 278,
+    ME_ENTRY_ADD_THNDER_EFF = 279,
+    ME_ENTRY_ADD_WATER_EFF = 280,
+    ME_ENTRY_EFFECT = 281,
+    ME_SINK_ENTRY = 282,
+    ME_SINK_SETPARAM = 283,
+    ME_SINK_TO_FLOAT = 284,
+    ME_SINK_FLOAT_SETSPEED = 285,
+    ME_SET_CAPTION_AND_VOICE = 286,
+    ME_GUDOUBALL_OPACITY_CTRL = 287,
+    ME_FINISH_5TYY_WHISTLE = 288,
+    ME_REMINISCENEBATTLE_CUTIN_FRAME = 289,
+    ME_SUPERARMOR_ON = 290,
+    ME_SUPERARMOR_OFF = 291,
+    ME_PUT_DECAL_ON_GROUND = 292,
+    ME_UNIQUE_EVENT_ON = 293,
+    ME_UNIQUE_EVENT_OFF =294,
+    ME_8MTA_AWAKEAURA_ON = 295,
+    ME_8MTA_AWAKEAURA_OFF = 296,
+    ME_OFFSET_SCALE_THROW_EFFECT = 297,
+    ME_NOT_NOMALCOMBO_CAMERA_DIST = 298,
+    ME_NOT_NOMALCOMBO_CAMERA_DIST_RESET = 299
+} MotionFunctions;
+
+typedef enum <int16>
+{
+    DIR_NONE_HELD = 0,
+    DIR_ANY = 1,
+    DIR_UP = 2,
+    DIR_DOWN = 3,
+    DIR_SIDE = 4
+} TPlAnmDirection;
+
+typedef enum <int16>
+{
+    CONNECT_NONE = 0,
+    CONNECT_ON_LANDING = 1,
+    CONNECT_ON_ANM_END = 2,
+    CONNECT_ON_NEAR_ENEMY = 3,
+    CONNECT_ON_COMBO_THROW = 4
+} TPlAnmAutoConnect;
+
+typedef enum <uint16>
+{
+    HIT_NONE = 0,
+    HIT_KICK = 1,
+    HIT_PUNCH = 2,
+    HIT_AIR = 3,
+    HIT_SWORD = 4,
+    HIT_SWORD_SLASH = 5,
+    HIT_FANGS = 6,
+    HIT_UNKNOWN_7 = 7,
+    HIT_UNKNOWN_8 = 8,
+    HIT_FIRE = 9
+} TMotionHitEffect;
+
+string ReadLinkCondition(int16 value)
+{
+    local string s;
+    switch (value)
+    {
+        case -1: s = "Auto connect"; break;
+        case 0: s = "Attack-button link"; break;
+        case 1: s = "Projectile-button link"; break;
+        case 2: s = "Deprecated / no condition"; break;
+        case 3: s = "Deprecated / no condition"; break;
+        case 4: s = "Deprecated / no condition"; break;
+        case 5: s = "Deprecated / no condition"; break;
+        case 6: s = "Deprecated / no condition"; break;
+        case 7: s = "Special/nonstandard hit-result filter"; break;
+        case 8: s = "Deprecated / no condition"; break;
+        case 9: s = "Normal/uncharged Jutsu candidate (charge ratio >= 0.0)"; break;
+        case 10: s = "Fully charged Jutsu candidate (charge ratio >= 1.0)"; break;
+        case 11: s = "Automatic link at animation end or loop threshold"; break;
+        case 12: s = "Support Jutsu / guard hit / giant-awakening compatibility link"; break;
+        case 13: s = "Very-near-distance link (enemy distance <= 100.0)"; break;
+        case 14: s = "Near-distance link (enemy distance <= 250.0)"; break;
+        case 15: s = "Medium-distance link (enemy distance <= 500.0)"; break;
+        case 16: s = "Deprecated / no condition"; break;
+        case 17: s = "Deprecated / no condition"; break;
+        case 18: s = "Deprecated / no condition"; break;
+        case 19: s = "Deprecated / no condition"; break;
+        case 20: s = "Deprecated / no condition"; break;
+        case 21: s = "Right-support link"; break;
+        case 22: s = "Half-charged Jutsu candidate (charge ratio >= 0.5)"; break;
+        case 23: s = "Right-item link"; break;
+        default: s = "Unknown"; break;
+    }
+    SPrintf(s, "%d (%s)", value, s);
+    return s;
+}
+
+string ReadPlAnmCondition(int16 value)
+{
+    local string s;
+    switch (value)
+    {
+        case 0: s = "No condition"; break;
+        case 1: s = "No condition"; break;
+        case 2: s = "Current player likely grounded, landing, or impact state"; break;
+        case 3: s = "Current player likely free or airborne state"; break;
+        case 4: s = "Previous attack successfully hit"; break;
+        case 5: s = "Hit confirmed while player is on the left camera-relative side"; break;
+        case 6: s = "Hit confirmed while player is on the right camera-relative side"; break;
+        case 7: s = "No condition / deprecated"; break;
+        case 8: s = "No condition / deprecated"; break;
+        case 9: s = "No condition / deprecated"; break;
+        case 10: s = "No condition / deprecated"; break;
+        case 11: s = "No condition / deprecated"; break;
+        case 12: s = "No condition / deprecated"; break;
+        case 13: s = "No condition / deprecated"; break;
+        case 14: s = "No condition / deprecated"; break;
+        case 15: s = "No condition / deprecated"; break;
+        case 16: s = "Previous hit connected against a giant or awakening-special target"; break;
+        case 17: s = "Opponent is entering an awakening or giant transformation"; break;
+        case 18: s = "Previous attack hit or was guarded"; break;
+        case 19: s = "Atemi/counterattack successfully confirmed"; break;
+        case 20: s = "Support/non-leader attack registered a hit"; break;
+        default: s = "Unknown"; break;
+    }
+    SPrintf(s, "%d (%s)", value, s);
+    return s;
+}
+
+string ReadDamageCondition(int16 value)
+{
+    local string s;
+    switch (value)
+    {
+        case 0: s = "None"; break;
+        case 1: s = "Unguardable"; break;
+        case 2: s = "Can't be dodged or substituted"; break;
+        case 3: s = "Opponent can't recover"; break;
+        case 4: s = "Jutsu damage"; break;
+        case 5: s = "Projectile"; break;
+        case 6: s = "None (unused)"; break;
+        case 7: s = "None (unused)"; break;
+        case 8: s = "Hits downed opponents"; break;
+        case 9: s = "Multi-hit attack"; break;
+        case 10: s = "No damage voice"; break;
+        case 11: s = "Not counted in combo (throws)"; break;
+        case 12: s = "Ultimate finishing blow"; break;
+        case 13: s = "Smash hit effect"; break;
+        case 14: s = "Can KO during cutscenes"; break;
+        case 15: s = "Hits through guard"; break;
+        case 16: s = "Long stagger"; break;
+        case 17: s = "Can't KO"; break;
+        case 18: s = "Opponent can't recover + long stagger"; break;
+        case 19: s = "No ground crash effect"; break;
+        case 20: s = "Attacker hit register"; break;
+        case 21: s = "Can KO during cutscenes + no ground crash"; break;
+        case 22: s = "Extra hit effect"; break;
+        case 23: s = "Doesn't hit the main opponent"; break;
+        case 24: s = "Can't be dodged + opponent can't recover"; break;
+        case 25: s = "Smash doesn't call support"; break;
+        case 26: s = "Can KO during cutscenes + smash doesn't call support"; break;
+        case 27: s = "Can't be dodged + can KO during cutscenes + no ground crash"; break;
+        default: s = "Other value"; break;
+    }
+    SPrintf(s, "%d (%s)", value, s);
+    return s;
+}
+
+string ReadMotionFunctionHelp(MotionFunctions &f)
+{
+    return MotionEventText((uint16)f);
+}
+
+// The game appends a 0x60-byte damage block to an event only in these cases.
+int MotionHasDamageBlock(int64 event)
+{
+    switch (ReadUShort(event + 0x22))
+    {
+        case 94: case 138: case 139: case 193: case 195: case 198: case 200: case 202:
+        case 209: case 211: case 213: case 215: case 217:
+            return 1;
+        case 131:
+            return Strncmp(ReadString(event + 0x40, 64), "SPSKILL_END", 11) == 0;
+        case 160: case 161: case 162: case 163: case 164: case 165: case 166:
+            return Strncmp(ReadString(event + 0x40, 64), "SKL_ATK", 7) == 0;
+    }
+    return 0;
+}
+
+// Walks a section without creating variables. Returns the offset after the last
+// animation, or -1 when the section uses the older layout Storm 4 can't read.
+int64 MotionSectionEnd(int64 pos, int count, int64 end)
+{
+    local int i;
+    local int j;
+    local int events;
+    if (count < 0) return -1;
+    for (i = 0; i < count; i++)
+    {
+        if (pos + 0xD4 > end) return -1;
+        if (ReadUByte(pos) != 0 && Strncmp(ReadString(pos, 32), "PL_ANM_", 7) != 0) return -1;
+        events = ReadInt(pos + 0x50);
+        if (events < 0) return -1;
+        pos += 0xD4;
+        for (j = 0; j < events; j++)
         {
-            ME_SPSKILL_END_MOVE = 0,
-            ME_SPSKILL_END_MOVE2 = 1,
-            ME_SPSKILL_START_MOVE_BASE_DEF = 2,
-            ME_SET_SKILL_LOOP_TIME = 3,
-            ME_ENABLE_ATTACK_PRIORITY = 4,
-            ME_DISABLE_ATTACK_PRIORITY = 5,
-            ME_ENABLE_ATTACK_PRIORITY_COMMON = 6,
-            ME_DISABLE_ATTACK_PRIORITY_COMMON = 7,
-            ME_SKILL_DAMAGE_RATE = 8,
-            ME_THROUGH_NORMAL_ATTACK_ON = 9,
-            ME_THROUGH_NORMAL_ATTACK_OFF = 10,
-            ME_KAWARIMI_DISTANCE_SET = 11,
-            ME_KAWARIMI_DISTANCE_RESET = 12,
-            ME_SET_AWAKE_CONDITION = 13,
-            ME_SPSKILL_CUTIN_FRAME = 14,
-            ME_NOT_USE_HIT_STOP = 15,
-            ME_USE_HIT_STOP = 16,
-            ME_SET_DODGE_OFFSET = 17,
-            ME_ADD_CONNECTED_MOTION1 = 18,
-            ME_ADD_CONNECTED_MOTION2 = 19,
-            ME_ADD_CONNECTED_MOTION3 = 20,
-            ME_ENEMY_MOTION_SLOW_START = 21,
-            ME_ENEMY_MOTION_SLOW_END = 22,
-            ME_ENEMY_MOTION_AFTERHIT_SLOW_START = 23,
-            ME_ENEMY_MOTION_AFTERHIT_SLOW_END = 24,
-            ME_SPTYPE_ACT_CANCEL_ON = 25,
-            ME_SPTYPE_ACT_CANCEL_OFF = 26,
-            ME_SKILL_CANCEL_START = 27,
-            ME_SKILL_CANCEL_END = 28,
-            ME_FLOATING_ON = 29,
-            ME_FLOATING_OFF = 30,
-            ME_CIR_ACCEL_SET = 31,
-            ME_JUMPVEL_SET = 32,
-            ME_FWDVELOCITY_SET = 33,
-            ME_FWDVELOCITY_SET_INTERP = 34,
-            ME_CIR_VELOCITY_SET = 35,
-            ME_WARP_AROUND_ENEMY = 36,
-            ME_GRAVITY_SET = 37,
-            ME_VELOCITY_RESET = 38,
-            ME_GRAVITY_RESET = 39,
-            ME_VERTICAL_VELOCITY_RESET = 40,
-            ME_FLIGHT_BEGIN = 41,
-            ME_FLIGHT_END = 42,
-            ME_HOMING_SET = 43,
-            ME_WARP_AROUND_ENEMY_RESERVE = 44,
-            ME_WARP_AROUND_ENEMY_EXEC = 45,
-            ME_ATK_SIDE_MOVE = 46,
-            ME_ATK_AIR_HOMING_ON = 47,
-            ME_ATK_AIR_HOMING_OFF = 48,
-            ME_HOMING_MOVE_BEGIN = 49,
-            ME_HOMING_AIR = 50,
-            ME_COMBO_MOVEFORWARD_INIT_ON = 51,
-            ME_COMBO_MOVEFORWARD_INIT_OFF = 52,
-            ME_CIR_VELOCITY_SET2 = 53,
-            ME_ENTRY_EFF_IMPACTLAND = 54,
-            ME_ENTRY_EFF_INOUT_LAND = 55,
-            ME_ENTRY_EFF_CTG = 56,
-            ME_ENTRY_EFF_CTG_SYNC = 57,
-            ME_ENTRY_EFF_CTG_GROUND = 58,
-            ME_ENABLE_DRAW_BODYEFF = 59,
-            ME_DISABLE_DRAW_BODYEFF = 60,
-            ME_DESTROY_EFF = 61,
-            ME_THROW_EFFECT = 62,
-            ME_FOOT_CHAKRA_EFF_ON = 63,
-            ME_FOOT_CHAKRA_EFF_OFF = 64,
-            ME_ENABLE_DRAW_AWAAURA = 65,
-            ME_DISABLE_DRAW_AWAAURA = 66,
-            ME_ENABLE_DRAW_BODYSKILLEFF = 67,
-            ME_DISABLE_DRAW_BODYSKILLEFF = 68,
-            ME_ENABLE_ENEMY_DRAW_AWAAURA = 69,
-            ME_DISABLE_ENEMY_DRAW_AWAAURA = 70,
-            ME_ANMCAMERA_ON = 71,
-            ME_ANMCAMERA_OFF = 72,
-            ME_ANMCAMERA_REVERSE_ON = 73,
-            ME_ANMCAMERA_REVERSE_OFF = 74,
-            ME_SHAKE_CAMERA = 75,
-            ME_SHAKE_CAMERA_VERTICAL = 76,
-            ME_SHAKE_CAMERA_HORIZONTAL = 77,
-            ME_COMBOCAMERA_ON = 78,
-            ME_COMBOCAMERA_OFF = 79,
-            ME_RESET_CAMERA = 80,
-            ME_CAMERA_LOOKAT_SET = 81,
-            ME_CAMERA_LOOKAT_RESET = 82,
-            ME_CORRECT_CAMERA_DIST = 83,
-            ME_CORRECT_CAMERA_DIST_RESET = 84,
-            ME_CHANGE_HUGEAWAKE2_FARCAMERA = 85,
-            ME_CAMERA_LOOKAT_SET_HUGEAWAKE2 = 86,
-            ME_SHAKE_CAMERA_NUM = 87,
-            ME_CAMERARESET_CANCEL_BY_SKILL = 88,
-            ME_ATK_HIT_CAM_QUAKE_ON = 89,
-            ME_ATK_HIT_CAM_QUAKE_OFF = 90,
-            ME_BUNSHIN_ENTRY = 91,
-            ME_BUNSHIN_ENTRY_AT_ENEMY = 92,
-            ME_BUNSHIN_POSITION = 93,
-            ME_BUNSHIN_ATKHIT_ON = 94,
-            ME_BUNSHIN_ATKHIT_OFF = 95,
-            ME_AWAKE2_ATKMARKER_ON = 96,
-            ME_AWAKE2_ATKMARKER_OFF = 97,
-            ME_AWAKE2_AIM_ON = 98,
-            ME_AWAKE2_AIM_OFF = 99,
-            ME_AWAKE3_AIMRESET = 100,
-            ME_AWAKE2_AIM_PARAM = 101,
-            ME_AWAKE3_AIM_ADDOBJECT = 102,
-            ME_CHANGE_HUGEAWAKE2_MIDDLECAMERA = 103,
-            ME_CHANGE_HUGEAWAKE2_MIDDLECAMERA_OFF = 104,
-            ME_CHANGE_HUGEAWAKE2_FARCAMERA_OFF = 105,
-            ME_2DNZ_AWAKE2_SUICIDE = 106,
-            ME_2DNZ_AWAKE2_DODGE = 107,
-            ME_2HDN_AWAKE2_R1_ATK_COUNT_SET = 108,
-            ME_2HDN_AWAKE2_R1_SET_CURSE_MARKER = 109,
-            ME_2HNT_AWAKE2_SET_SKILL_COST = 110,
-            ME_AWAKE2_ROT_CTRL_START = 111,
-            ME_AWAKE2_ROT_CTRL_END = 112,
-            ME_AWAKE2_SET_CHAKRA_DRAIN = 113,
-            ME_SET_AWAKE2_CONDITION = 114,
-            ME_1P2P_DIST_CHECK = 115,
-            ME_3HSM_AWAKE2_ENTRY_WOODDRAGON = 116,
-            ME_3GAR_AWAKE2_L1_AGRD_COUNT_SET = 117,
-            ME_DOWN_LOOP_ENEMY = 118,
-            ME_ACT_FALL = 119,
-            ME_ENEMY_SET_ACTION = 120,
-            ME_ADD_CONDITION_PARAM = 121,
-            ME_DAMAGE_TO_YOURSELF = 122,
-            ME_DOWN_ENEMY_AT_FOOTPOS = 123,
-            ME_ENEMY_MOVE_SELF = 124,
-            ME_ENEMY_MOVE_ENEMY_FOOTPOS = 125,
-            ME_MOVE_CORRECT_T0_POS = 126,
-            ME_SET_ENEMY_POS_DIRC_BY_ANM = 127,
-            ME_ENEMY_MOVE_SELF_COORD = 128,
-            ME_ATK_HIT_HEIGHT = 129,
-            ME_DAMAGE_VALUE_SET = 130,
-            ME_DAMAGE_VALUE_SET_SPSKILL = 131,
-            ME_COMBO_DIRECTION_BEGIN = 132,
-            ME_COMBO_DIRECTION_BEGIN_NOLOCK = 133,
-            ME_COMBO_DIRECTION_END = 134,
-            ME_ATK_HOMING_ON = 135,
-            ME_ATK_HOMING_OFF = 136,
-            ME_ATK_HOMING_ALLRANGE = 137,
-            ME_DAMAGE_SET_DIRECT = 138,
-            ME_DAMAGE_SET_DIRECT_BOTH = 139,
-            ME_ADD_COMBO_COUNTER = 140,
-            ME_SE_ON_CTG = 141,
-            ME_SE_ON_ID = 142,
-            ME_THROW_VOICE1 = 143,
-            ME_VOICE = 144,
-            ME_VOICE_ON_ID = 145,
-            ME_VOICE_ON_ID_NO_AWAKE_ONLY = 146,
-            ME_VOICE_ON_ID_AWAKE_ONLY = 147,
-            ME_DISABLE_ATTACK_VOICE = 148,
-            ME_DISABLE_COMBO_LAST_SE = 149,
-            ME_SET_CAPTION = 150,
-            ME_JOIN_SUPPORT_START = 151,
-            ME_JOIN_SUPPORT_END = 152,
-            ME_PAD_VIBRATION = 153,
-            ME_ENTRY_DUMMY_SKILL_N = 154,
-            ME_ENTRY_DUMMY_SKILL_N_SYNC = 155,
-            ME_ENEMY_CTRL_ON = 156,
-            ME_ENEMY_CTRL_OFF = 157,
-            ME_STIFF_SET = 158,
-            ME_ANM_SPEED_SET = 159,
-            ME_ENTRY_PROJECTILE = 160,
-            ME_ENTRY_CHAKRA_PROJECTILE = 161,
-            ME_ENTRY_ITEM = 162,
-            ME_ENTRY_COMBO_SKILL_N = 163,
-            ME_ENTRY_COMBO_SKILL_N_COORD = 164,
-            ME_ENTRY_SKILL_ANY = 165,
-            ME_ENTRY_SKILL_ANY_COORD = 166,
-            ME_SKILL_CMB_ON = 167,
-            ME_SKILL_CMB_OFF = 168,
-            ME_INPUT_CHARGE = 169,
-            ME_PARTNER_ORDER = 170,
-            ME_WIRE_ON = 171,
-            ME_WIRE_OFF = 172,
-            ME_PARTNER_DRAW_OFF = 173,
-            ME_PARTNER_DRAW_ON = 174,
-            ME_PARTNER_REPLACE = 175,
-            ME_BG_DRAW_ON = 176,
-            ME_BG_DRAW_OFF = 177,
-            ME_BG_BRIGHT_SET = 178,
-            ME_BG_BRIGHT_RESET = 179,
-            ME_COLOR_FILTER_ON = 180,
-            ME_COLOR_FILTER_OFF = 181,
-            ME_CHANGE_AWAKE2STAGE = 182,
-            ME_BODHIT_ON = 183,
-            ME_BODHIT_OFF = 184,
-            ME_DMGHIT_ON = 185,
-            ME_DMGHIT_OFF = 186,
-            ME_ATEMI_ON = 187,
-            ME_ATEMI_OFF = 188,
-            ME_LANDHIT_BEGIN = 189,
-            ME_LANDHIT_END = 190,
-            ME_HIT_PRM_CORRECT_START = 191,
-            ME_HIT_PRM_CORRECT_END = 192,
-            ME_CAPCEL_ATKHIT1_ON = 193,
-            ME_CAPCEL_ATKHIT1_OFF = 194,
-            ME_CAPCEL_ATKHIT2_ON = 195,
-            ME_CAPCEL_ATKHIT2_OFF = 196,
-            ME_CAPCEL_ATKHIT_OBJECT = 197,
-            ME_CAPCEL_ATKHIT3_ON = 198,
-            ME_CAPCEL_ATKHIT3_OFF = 199,
-            ME_CAPCEL_ATKHIT4_ON = 200,
-            ME_CAPCEL_ATKHIT4_OFF = 201,
-            ME_CAPCEL_ATKHIT5_ON = 202,
-            ME_CAPCEL_ATKHIT5_OFF = 203,
-            ME_ATKHIT_OFFSET = 204,
-            ME_ATKHIT2_OFFSET = 205,
-            ME_ATKHIT3_OFFSET = 206,
-            ME_ATKHIT4_OFFSET = 207,
-            ME_ATKHIT5_OFFSET = 208,
-            ME_ATKHIT_ON = 209,
-            ME_ATKHIT_OFF = 210,
-            ME_ATKHIT2_ON = 211,
-            ME_ATKHIT2_OFF = 212,
-            ME_ATKHIT3_ON = 213,
-            ME_ATKHIT3_OFF = 214,
-            ME_ATKHIT4_ON = 215,
-            ME_ATKHIT4_OFF = 216,
-            ME_ATKHIT5_ON = 217,
-            ME_ATKHIT5_OFF = 218,
-            ME_ATK_HIT_SIZE = 219,
-            ME_DRAWOBJ_DISABLE = 220,
-            ME_DRAWOBJ_ENABLE = 221,
-            ME_SCALE_CHANGE = 222,
-            ME_GLARE_NORMAL = 223,
-            ME_GLARE_NEAR = 224,
-            ME_GLARE_ANIM = 225,
-            ME_FOG_CHANGE_BEGIN = 226,
-            ME_FOG_CHANGE_COLOR = 227,
-            ME_FOG_CHANGE_RESET = 228,
-            ME_SET_SUBSITUTION_KEY = 229,
-            ME_ADD_HEIGHT_PLAYER = 230,
-            ME_USE_CHANGE_TEXTURE = 231,
-            ME_FACE_SUBSTITUTION_PARAM = 232,
-            ME_ENABLE_AFTER_ATTACH_OBJ = 233,
-            ME_DISABLE_AFTER_ATTACH_OBJ = 234,
-            ME_ENEMY_DISP_ON = 235,
-            ME_ENEMY_DISP_OFF = 236,
-            ME_USE_ANM_LIGHT_DIRC_BEGIN = 237,
-            ME_USE_ANM_LIGHT_DIRC_END = 238,
-            ME_DAMAGEDIRC_SET = 239,
-            ME_DAMAGEDIRC_SET_COORD = 240,
-            ME_DAMAGEDIRC_SET_COORD_REV = 241,
-            ME_DISPDIRC_REVERSE = 242,
-            ME_LOOK_ENEMY = 243,
-            ME_ENEMY_DISPDIRC_REVERSE = 244,
-            ME_LOOK_TARGET_ENEMY = 245,
-            ME_GUDOUBALL_DRAW = 246,
-            ME_GUDOUBALL_DRAW_OFF = 247,
-            ME_GUDOUBALL_DRAW_ALL = 248,
-            ME_GUDOUBALL_DRAW_OFF_ALL = 249,
-            ME_GUDOUBALL_SET_DMY = 250,
-            ME_GUDOUBALL_SET_INTERPOLATION = 251,
-            ME_GUDOUBALL_SET_INTERPOLATION_ALL = 252,
-            ME_MOT_UPGRADE = 253,
-            ME_MOT_UPGRADE_CANCEL = 254,
-            ME_ATKHIT_OFF_INSTANT = 255,
-            ME_ATKHIT_OFFSET_END_ANM_RESET = 256,
-            ME_ATKHIT2_OFFSET_END_ANM_RESET = 257,
-            ME_ATKHIT3_OFFSET_END_ANM_RESET = 258,
-            ME_ATKHIT4_OFFSET_END_ANM_RESET = 259,
-            ME_ATKHIT5_OFFSET_END_ANM_RESET = 260,
-            ME_GUDOUBALL_RATE_RANDOM = 261,
-            ME_GUDOUBALL_MAX_RATE = 262,
-            ME_FINISH_FRONT_DIRECTION = 263,
-            ME_SMASH_HIT_ON = 264,
-            ME_SMASH_HIT_OFF = 265,
-            ME_SMASH_HIT_OFF_INSTANT = 266,
-            ME_SMASH_HIT_OFFSET = 267,
-            ME_CREATE_DECAL = 268,
-            ME_CREATE_DECAL_LOOP = 269,
-            ME_MINI_KTY_SET_DMY = 270,
-            ME_MINI_KTY_SET_INTERPOLATION = 271,
-            ME_MINI_KTY_SET_INTERPOLATION_ALL = 272,
-            ME_MINI_KTY_RATE_RANDOM = 273,
-            ME_MINI_KTY_MAX_RATE = 274,
-            ME_DELETE_SKILL = 275,
-            ME_MOTION_BLUR_ON = 276,
-            ME_MOTION_BLUR_OFF = 277,
-            ME_CROSS_FADE_START = 278,
-            ME_ENTRY_ADD_THNDER_EFF = 279,
-            ME_ENTRY_ADD_WATER_EFF = 280,
-            ME_ENTRY_EFFECT = 281,
-            ME_SINK_ENTRY = 282,
-            ME_SINK_SETPARAM = 283,
-            ME_SINK_TO_FLOAT = 284,
-            ME_SINK_FLOAT_SETSPEED = 285,
-            ME_SET_CAPTION_AND_VOICE = 286,
-            ME_GUDOUBALL_OPACITY_CTRL = 287,
-            ME_FINISH_5TYY_WHISTLE = 288,
-            ME_REMINISCENEBATTLE_CUTIN_FRAME = 289,
-            ME_SUPERARMOR_ON = 290,
-            ME_SUPERARMOR_OFF = 291,
-            ME_PUT_DECAL_ON_GROUND = 292,
-            ME_UNIQUE_EVENT_ON = 293,
-            ME_UNIQUE_EVENT_OFF =294,
-            ME_8MTA_AWAKEAURA_ON = 295,
-            ME_8MTA_AWAKEAURA_OFF = 296,
-            ME_OFFSET_SCALE_THROW_EFFECT = 297,
-            ME_NOT_NOMALCOMBO_CAMERA_DIST = 298,
-            ME_NOT_NOMALCOMBO_CAMERA_DIST_RESET = 299 
-    };
-    struct
-        {
-        BigEndian();
-        int32 binarysize; // binary file total size minus first 4 bytes
-        LittleEndian();
-        char bynarytype[8];
-        byte headerpadding[0x28] <hidden= true>;
-        int32 entryCount;
-        byte headerpadding2[0xc] <hidden= true>;
-        
-            struct
-            {
-                char PL_anmName[32];
-                char AnmationName[48];
-                short Count;
-                int32 padding1;
-                short prmloadindex;
-                short cubeman;
-                short enableFaceanim;
-                short flag2;
-                short flag3;
-                short flag4;
-                short unk;
-                short unk2;
-                short unk3;
-                short direction;
-                int16 linkCondition1;
-                int16 linkCondition2;
-                int16 buttonpressEnable;
-                int16 buttonpressDisable;
-                int16 linkCondition3;
-                char PL_anmNamePrevious[32];
-                char PL_anmNameNext[32];
-                char PL_anmNameNextDmg[32];
-                
-                
-                struct
-                {
-                    
-                    char HitboxStrings[32];
-                    uint16 timing;
-                    MotionFunctions motionEvent; //enum
-                    local int posAfterMotionEvent = FTell();  // Save the current position after motionEvent
-                    local int isSpecialHandling = 0;  // Declare a local variable to track if the uint16 value is 65535 (0xFFFF)
-                    local int fileSize = FileSize();  // Get the file size
-                    local uint16 checkValue = 0; // Declare a local uint16 variable for the value we will read
-                    
-                    // Check the uint16 value located 0x60 bytes ahead
-                    if ((posAfterMotionEvent + 0x60 + 2) <= fileSize) // Ensure we're not reading beyond the file
-                        {
-                            // Move ahead by 0x60 bytes from the current position
-                            FSeek(posAfterMotionEvent + 0x60);
-                    
-                            // Automatically read the uint16 value at this position
-                            uint16 checkValue <hidden= true>;  // This will read from the file at the current position
-                    
-                            // Check if the uint16 value is 65535 (0xFFFF)
-                            if (checkValue == 0xFFFF)
-                            {
-                                isSpecialHandling = 1;  // Special handling if the value is 65535
-                            }
-                    
-                            // Reset the position back to continue parsing the structure
-                            FSeek(posAfterMotionEvent);
-                        }
-            
-                  
-                    uint16 param1;
-                    uint16 param2;
-                    uint16 param3;
-                    short  padding3;
-                    float  param4;
-                    byte   padding[0x10];   // 16 bytes of padding
-            
-                    // Handle differently if checkValue is 65535 (0xFFFF)
-                    if (isSpecialHandling)
-                    {
-                        struct  // Handle the special case for 0xFFFF found in the next 0x60 bytes
-                        {
-                            char   damageIdName[32];
-                            byte   damagePadding[0x22];  // 34 bytes of padding
-                            uint16 HitEffect;
-                            uint16 unk;                  // Usually FFFF
-                            uint16 DamageCondition;
-                            float  DamageAmount;
-                            float  PushAmount;
-                            float  VerticalPushAmount;
-                            float  unk2;
-                            uint16 HitAmount;
-                            uint16 HitFrequency;
-                            uint16 FreezeFrame;
-                            uint16 unk3;       
-                        }
-                        DamageSettings <optimize= false , read= damageIdName>;
-                    } 
-                }
-                PL_Motion_Sections[Count]<optimize= false , read= motionEvent>;                
-            }
-            PL_Anm_Sections[entryCount]<optimize= false ,read= PL_anmName>;     
+            if (pos + 0x40 > end) return -1;
+            pos += MotionHasDamageBlock(pos) ? 0xA0 : 0x40;
         }
-        PL_AnmStruct<optimize= false, read= bynarytype>;
-}
-Pl_AnmStructMain<optimize= false>;
-
-typedef struct
-    {
-        BigEndian();
-        int32 Size; // binary file total size minus first 4 bytes
-        LittleEndian();
-        struct
-            {
-                char   SkillIndexName[32];
-                byte   Padding[0x20] <hidden = true>;  // 34 bytes of padding
-                char   FileName[32];
-                char   SkillName[32];
-                byte unk;
-                
-            }
-        ProjectilSlots [(Size / (0x81))] < read = SkillIndexName ,optimize= false>;
-        
+        if (pos > end) return -1;
     }
-ProjectileEntries <optimize= false>;
+    return pos;
+}
 
 typedef struct
 {
-        BigEndian();
-        int32 Size; 
-        LittleEndian();
-        struct
-        {
-            int16 CancelFrame;      
-            int16 AirLength;          
-            int16 CircularAccelerationStartFrame;              
-            int16 CircularAccelerationEndFrame;                  
-            float CircularAccelerationSpeed;          
-            float CircularAccelerationSpeedDropoff;                    
-            float CircularAccelerationSpeedMax;  
-            int16 ForwardAccelerationStartFrame;     
-            int16 ForwardAccelerationEndFrame;              
-            float ForwardAccelerationSpeed;         
-            int32 padding;
-        } 
-        GeneralMovement [Size / 0x20] < read = CancelFrame, optimize= false>; 
-        
-}GeneralMovementEntries <optimize= false>;
-    
+    char DamageId[64] <comment="damageprm entry.">;
+    int16 Unused <comment="Never read by the game.">;
+    TMotionHitEffect HitEffect;
+    int16 HitSound <comment="-1 = the damage ID's own sound.">;
+    int16 DamageCondition <read=ReadDamageCondition>;
+    float DamageMultiplier;
+    float GuardDamageMultiplier;
+    float Push;
+    float VerticalPush;
+    int16 HitCount;
+    int16 HitInterval;
+    int16 HitStop;
+    int16 Unknown9E;
+} TMotionDamage <read=ReadMotionDamage>;
+
+string ReadMotionDamage(TMotionDamage &d)
+{
+    return d.DamageId;
+}
+
 typedef struct
 {
-    enum <int32> FileTypesIndex //Load Condition
-        {
-            Empty = 0,   
-            Common = 1,  
-            BaseAnimation = 2,   
-            AttackingAnimation = 3,
-            SupportAnimation = 4, 
-            Ninjutsu = 5,
-            Ougi = 6,
-            Awakening = 7,
-            unknow = 8,
-            Model = 9,
-            Accessorie = 10,
-            Effect = 11,
-            Param = 12,
-            Param2 = 13, 
-            ProjectileSkill = 14,      
-        };
-        
-    enum <int32> LoadConditionIndex //some of the load conditions
-        {
-            Always = 1,
-            Awaken = 5,
-            Ninjutsu_1 = 0xB,
-            Ninjutsu_2 = 0x13,
-            Ninjutsu_3 = 0x23,
-            Ninjutsu_4 = 0x43,
-            Ninjutsu_5 = 0x83,
-            Ninjutsu_6 = 0x2003,
-            Ougi1 = 0x101,
-            Ougi2 = 0x201,
-            Ougi3 = 0x401,
-            Ougi4 = 0x801,
-            
-        };
-        
+    local int hasDamage <hidden=true> = MotionHasDamageBlock(FTell());
+    char Text[32] <comment="Bone, sound, jutsu slot or other name; see the comment on Function.">;
+    uint16 Timing <comment="Frame.">;
+    MotionFunctions Function <comment=ReadMotionFunctionHelp>;
+    int16 Param1;
+    int16 Param2;
+    int16 Param3;
+    int16 Param5 <comment="Never read by any function.">;
+    float Param4;
+    uchar Padding[16];
+    if (hasDamage)
+        TMotionDamage Damage;
+} TMotionEvent <read=ReadMotionEvent, optimize=false>;
+
+string ReadMotionEvent(TMotionEvent &e)
+{
+    local string s;
+    SPrintf(s, "%d: %s %s", e.Timing, EnumToString(e.Function), e.Text);
+    return s;
+}
+
+typedef struct
+{
+    char PlAnm[32];
+    char AnimationName[48];
+    int32 EventCount;
+    int16 BlendFrames;
+    int16 PrmLoadFileId <comment="Entry of the character's prm_load the animation comes from.">;
+    int16 UseCubeman;
+    int16 UseFaceAnimation;
+    int16 TurnAroundAtEnd;
+    int16 NoBlendIntoNext;
+    int16 KeepEndPosition;
+    int16 CpuAttackReach <comment="-1 = 200.">;
+    int16 CpuMinDistance <comment="-1 = 0.">;
+    int16 CpuMaxDistance <comment="-1 = 3000.">;
+    TPlAnmDirection Direction;
+    int16 LinkCondition <read=ReadLinkCondition>;
+    int16 Condition <read=ReadPlAnmCondition>;
+    int16 ComboWindowStart;
+    int16 ComboWindowEnd;
+    TPlAnmAutoConnect AutoConnect <comment="Used when LinkCondition is -1. 5 to 9 are not handled.">;
+    char PreviousPlAnm[32];
+    char NextPlAnm[32];
+    char ThrowVictimPlAnm[32];
+    if (EventCount > 0)
+        TMotionEvent Event[EventCount] <optimize=false>;
+} TPlAnm <read=ReadPlAnm, optimize=false>;
+
+string ReadPlAnm(TPlAnm &a)
+{
+    local string s;
+    SPrintf(s, "%s (%s)", a.PlAnm, a.AnimationName);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
     BigEndian();
-    int32 Size; 
+    int32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    char VersionText[8] <comment="ver0.000">;
+    uchar HeaderPadding[0x28];
+    int32 AnmCount;
+    uchar HeaderPadding2[12];
+    if (MotionSectionEnd(FTell(), AnmCount, PayloadEnd) >= 0)
+    {
+        if (AnmCount > 0)
+            TPlAnm PlAnm[AnmCount] <optimize=false>;
+        if (FTell() < PayloadEnd)
+            uchar Leftover[PayloadEnd - FTell()] <comment="Data after the counted animations.">;
+    }
+    else if (FTell() < PayloadEnd)
+        uchar OldLayoutData[PayloadEnd - FTell()] <comment="Older section layout (e.g. 1nrvprm); Storm 4 can't read it.">;
+} Pl_AnmStructMain <optimize=false>;
+
+typedef struct
+{
+    char SlotName[32] <comment="Jutsu slot such as SKILL1; motion events refer to this name.">;
+    char Padding[32];
+    char FileName[32];
+    char SkillName[32];
+    uchar Unused <comment="Never read by the game.">;
+} TSkillSlot <read=ReadSkillSlot>;
+
+string ReadSkillSlot(TSkillSlot &e)
+{
+    local string s;
+    SPrintf(s, "%s: %s", e.SlotName, e.SkillName);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    int32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    if (Size >= 0x81)
+        TSkillSlot ProjectilSlots[Size / 0x81] <optimize=false>;
+} ProjectileEntries <optimize=false>;
+
+typedef struct
+{
+    int16 CancelFrame;
+    int16 AirLength;
+    int16 CircularAccelerationStartFrame;
+    int16 CircularAccelerationEndFrame;
+    float CircularAccelerationSpeed;
+    float CircularAccelerationSpeedDropoff;
+    float CircularAccelerationSpeedMax;
+    int16 ForwardAccelerationStartFrame;
+    int16 ForwardAccelerationEndFrame;
+    float ForwardAccelerationSpeed;
+    uint32 Unused <comment="Padding.">;
+} TGeneralMovement;
+
+typedef struct
+{
+    BigEndian();
+    int32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    if (Size >= 0x20)
+        TGeneralMovement GeneralMovement[Size / 0x20];
+} GeneralMovementEntries <optimize=false>;
+
+typedef enum <int32>
+{
+    FILE_UNSORTED = 0,
+    FILE_COMMON_ANIMATION = 1,
+    FILE_BODY_ANIMATION_COMMON = 2, // bod1c
+    FILE_BODY_ANIMATION_LEADER = 3, // bod1l
+    FILE_BODY_ANIMATION_SUPPORT = 4, // bod1s
+    FILE_JUTSU = 5,
+    FILE_ULTIMATE = 6,
+    FILE_AWAKENING = 7,
+    FILE_UNUSED_8 = 8,
+    FILE_MODEL = 9,
+    FILE_ACCESSORY = 10,
+    FILE_EFFECT = 11,
+    FILE_COMMON_PARAM = 12,
+    FILE_CHARACTER_PARAM = 13,
+    FILE_SKILL_FILE = 14,
+    FILE_UNUSED_15 = 15,
+    FILE_DAMAGED_MODEL = 16,
+    FILE_DAMAGED_MODEL_2 = 17,
+    FILE_ULTIMATE_PARTNER_MODEL = 18
+} TPrmLoadType;
+
+string ReadLoadCondition(uint32 f)
+{
+    local string s;
+    SPrintf(s, "0x%X", f);
+    if (f & 0x1) s += " | Common";
+    if (f & 0x2) s += " | Support";
+    if (f & 0x4) s += " | Awakening";
+    if (f & 0x8) s += " | Jutsu 1";
+    if (f & 0x10) s += " | Jutsu 2";
+    if (f & 0x20) s += " | Jutsu 3";
+    if (f & 0x40) s += " | Jutsu 4";
+    if (f & 0x80) s += " | Jutsu 5";
+    if (f & 0x100) s += " | Ultimate 1";
+    if (f & 0x200) s += " | Ultimate 2";
+    if (f & 0x400) s += " | Ultimate 3";
+    if (f & 0x800) s += " | Ultimate 4";
+    if (f & 0x1000) s += " | Unused";
+    if (f & 0x2000) s += " | Jutsu 6";
+    return s;
+}
+
+typedef struct
+{
+    int32 Unused <comment="63 in the stock files. Not shown by the toolbox editor.">;
+    char Path[32];
+    char FileName[32];
+    TPrmLoadType Type;
+    int32 CostumeIndex <comment="-1 = every costume.">;
+    uint32 LoadCondition <read=ReadLoadCondition, format=hex, comment="Flags. The file only loads when one of its jutsu or ultimates is equipped. Common, Support and Awakening are never checked.">;
+} TPrmLoadEntry <read=ReadPrmLoadEntry>;
+
+string ReadPrmLoadEntry(TPrmLoadEntry &e)
+{
+    local string s;
+    SPrintf(s, "%s/%s", e.Path, e.FileName);
+    return s;
+}
+
+// Leftover characters from older games (e.g. 2gax) use a shorter record.
+typedef struct
+{
+    char Path[32];
+    char FileName[32];
+    TPrmLoadType Type;
+    uint32 LoadCondition <read=ReadLoadCondition, format=hex>;
+} TPrmLoadEntryOld <read=ReadPrmLoadEntryOld>;
+
+string ReadPrmLoadEntryOld(TPrmLoadEntryOld &e)
+{
+    local string s;
+    SPrintf(s, "%s/%s", e.Path, e.FileName);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    int32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    int32 Count;
+    if (Count > 0 && FTell() + (int64)Count * 0x50 <= PayloadEnd)
+        TPrmLoadEntry LoadedFileEntries[Count] <optimize=false>;
+    else if (Count > 0 && FTell() + (int64)Count * 0x48 <= PayloadEnd)
+        TPrmLoadEntryOld LoadedFileEntries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} PrmLoadSettings <optimize=false>;
+
+typedef enum <int32> { HIT_COLLISION = 0, HIT_HURTBOX = 1, HIT_TRACKER = 2 } TCollisionType;
+typedef enum <int32> { HIT_STATE_NORMAL = 2, HIT_STATE_AWAKENING = 3 } TCollisionState;
+
+typedef struct
+{
+    TCollisionType Type;
+    TCollisionState State;
+    int32 UseBone;
+    int32 Index;
+    char BoneName[64];
+    int32 Radius;
+    int32 OffsetY;
+    int32 OffsetZ;
+} TCollision <read=ReadCollision>;
+
+string ReadCollision(TCollision &e)
+{
+    local string s;
+    SPrintf(s, "%s radius %d %s", EnumToString(e.Type), e.Radius, e.BoneName);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    int32 Size <comment="Bytes after this big-endian size field.">;
     LittleEndian();
     int32 Count;
-    
-    struct
-    {
-        int32 unk;
-        char   FolderName[32];
-        char   FileName[32];
-        FileTypesIndex FileType;  // This uses the enum to display file type
-        float  CostumeIndex;
-        LoadConditionIndex  LoadCondition;
-    } 
-    LoadedFileEntries[Count] <read = FileName, optimize = false>;
-}
-PrmLoadSettings<optimize= false>;
+    if (Count > 0)
+        TCollision Collision[Count] <optimize=false>;
+} CollisionStruct <optimize=false>;
 
-typedef struct
-{
-    BigEndian();
-    int32 Size; 
-    LittleEndian();
-    int32 Count;
-     
-    struct
-    {
-        int32 Type;               // Offset 0x00 - Collision type
-        int32 State;              // Offset 0x04 - State of the collision
-        int32 BoneEnabler; 
-        int32 index;
-        char BoneName[64];        // Offset 0x10 - Name of the bone (string up to 64 bytes)
-        uint16 HurtboxRadius;     // Offset 0x50 - Hurtbox radius
-        int16 Hurtbox_Y_Pos;      // Offset 0x54 - Y position of the hurtbox
-        int16 Hurtbox_Z_Pos;      // Offset 0x58 - Z position of the hurtbox
-        int16 Padding;
-        int32 Padding;      
-    }
-    Collision [Count] <optimize= false>;
-}
-CollisionStruct<optimize= false>;
+#endif // CC2_PRMPARAM_BT

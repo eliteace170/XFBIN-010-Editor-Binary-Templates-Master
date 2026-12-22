@@ -1,0 +1,62 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: chronologyBossBattleParam.bt
+// Purpose: chronologyBossBattleParam: timeline boss battles.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x3C.
+#ifndef CC2_CHRONOLOGYBOSSBATTLEPARAM_BT
+#define CC2_CHRONOLOGYBOSSBATTLEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String BossBattleId;
+    int32 Chapter;
+    int32 Unused_08 <comment="0 in every stock file.">;
+    TBin32String Characode1;
+    TBin32String NameMessageId1;
+    TBin32String Characode2;
+    TBin32String NameMessageId2;
+    int32 Param_1C;
+    TBin32String Characode3;
+    int32 Unused_24[2] <comment="0 in every stock file.">;
+    TBin32String BossCharacode;
+    TBin32String BossNameMessageId;
+    TBin32String RewardId;
+    int32 Param_38;
+} TChronologyBossBattleParam <read=Read_TChronologyBossBattleParam, optimize=false>;
+
+string Read_TChronologyBossBattleParam(TChronologyBossBattleParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.BossBattleId), ReadBin32String(e.Characode1));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian(); // Revolution stores the same table little-endian
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TChronologyBossBattleParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} chronologyBossBattleParam <optimize=false>;
+
+#ifndef XFBIN
+chronologyBossBattleParam ChronologyBossBattleParamData;
+#endif
+
+#endif

@@ -1,81 +1,158 @@
 //------------------------------------------------
-//--- 010 Editor v15.0 Binary Template
+// 010 Editor binary template: appearanceAnm
+// Historical filename/type spelling retained for existing includes.
+// Updated 2026-10-20 using ONLY Storm 4 and Connections IDA databases.
 //
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// Input: nuccChunkBinary body, starting with its big-endian size word.
+// The parameter payload and its 0xA0-byte records are little-endian.
+// Use CyberConnect2/xfbin.bt for a complete XFBIN container.
+//
+// Primary evidence:
+// S4  14056B8F4 CreateParam; 14056BA94 CtrlPlayer; 14056BE0C Ctrl.
+// CON 1405F7CE0 CreateParam; 1405F7F60 CtrlPlayer; 1405F8490 Ctrl.
+// S4  140527EC8 hides eyelight_l/eyelight_r.
+// S4  140A2D3A0, 140A72960, 1410FC2E0: material g_blendRate.
+//
+// These are independent signed 32-bit zero/nonzero switches, NOT bits
+// packed into a flag word. In particular, +1C is not a normal/awake mask.
+// A failed condition skips the entry; it does not apply inverse values.
+// Entries execute in file order and can override an earlier entry.
 //------------------------------------------------
+#ifndef CC2_APPEARANCE_ANM_BT
+#define CC2_APPEARANCE_ANM_BT
 
-typedef struct
-{
-local int Pos;
-local int i;
-enum <int> ToogleIndex
-        {
-            ApperenceDisable = 0,
-            ApperenceEnable = 1, 
-        };
-enum <int> bitflag
-        {
-            ApperenceNone = 0,
-            ApperenceNormal  = 1, 
-            ApperenceAwakening   = 2, 
-            ApperenceNormalAndAwakening  = 3, 
-        };
+typedef enum <int> {
+    AA_OFF = 0,
+    AA_ON = 1
+} AA_SWITCH;
 
+typedef enum <int> {
+    AA_HIDE = 0,
+    AA_SHOW = 1
+} AA_DRAW_STATE;
 
-uint Size;
-LittleEndian();
-uint version;
-uint Count;
-int64 padding;
-local int j;
-for (i = 0; i < Count; i++)
-	{
-    struct
+typedef enum <int> {
+    AA_KEEP_ACTUAL_AWAKE_STATE = -1,
+    AA_AWAKENING_SCENE_SENTINEL = 9999
+} AA_AWAKE_FRAME;
+
+typedef enum <int> {
+    AA_NO_ULTIMATE_EXCLUSION = -1
+} AA_EXCLUDED_ULTIMATE;
+
+typedef enum <int> {
+    AA_ANY_TEAM_ULTIMATE = -1
+} AA_REQUIRED_TEAM_ULTIMATE;
+
+// Bounds refer to this binary payload, not the surrounding XFBIN.
+typedef struct (int64 payloadStart, int64 payloadEnd) {
+    local int64 fieldAddress = FTell();
+    int64 RelativeOffset <name="Text Offset", format=hex, comment="Signed displacement from this field. Loader always adds it: zero points to this zero word (empty string), not null.">;
+    local int64 resume = FTell();
+    local int64 target = fieldAddress + RelativeOffset;
     {
-       
-            int characode;
-            int unk;
-            uint64 MeshMaterialNameOffset;
-            Pos = FTell();
-            FSeek(Pos + MeshMaterialNameOffset - 8);
-            string MeshMaterialName;
-            FSeek(Pos);
-            
-            ToogleIndex MeshTougle;
-            ToogleIndex NormalState;
-            int AwakeningSceneTiming;
-            bitflag AwakeningState;
-            int ReverseAfterAwakeningState;
-            ToogleIndex SPSKILL_CUTIN_NC;
-            ToogleIndex Ougi;
-            float unk9;
-            float unk10;
-            ToogleIndex Material;
-            float MaterialUV;
-            ToogleIndex WinScreen;
-            ToogleIndex Bone;
-            float BoneVisibility;
-            int unk16;
-            ToogleIndex ArmorBreak;
-            
-            struct
-            {
-                for (j = 0; j < 20; j++)
-		            {
-                        ToogleIndex CostumeIndex;
-                    }
-            }
-            CostumeEntries<read = CostumeIndex, optimize = false>;
-        
+        Assert(target >= payloadStart && target < payloadEnd, "appearanceAnm: string pointer outside payload");
+        local int64 end = target;
+        while (end < payloadEnd && ReadUByte(end) != 0) end++;
+        Assert(end < payloadEnd, "appearanceAnm: unterminated string");
+        FSeek(target);
+        char Text[end-target+1] <name="Name">;
     }
-    ApperrenceAnmEntries<read = characode, optimize = false>;
+    FSeek(resume);
+} AA_REL_STRING <read=AA_ReadString>;
+
+string AA_ReadString(AA_REL_STRING &value) {
+    if (value.Text[0] == 0) return "<empty>";
+    return value.Text;
 }
+
+typedef struct (int64 payloadStart, int64 payloadEnd) {
+    int CharacterId <name="Character ID", comment="+00: numeric PL_ID; compared with the player's character ID. IDs depend on the game/roster.">;
+    uint Reserved04 <name="Reserved Data (0x04)", format=hex, comment="+04: alignment/storage word; not read by either parameter loader. Preserve.">;
+    AA_REL_STRING TargetName(payloadStart, payloadEnd)
+        <name="Model / Material / Bone Name", comment="+08: model/material/coordinate name. Literal %s is replaced with the model characode, including a costume-break override.">;
+
+    AA_DRAW_STATE DrawState
+        <name="Show or Hide Object", comment="+10: zero hides, any nonzero shows the named draw object when this entry passes its conditions.">;
+    AA_SWITCH ApplyWhenNormal
+        <name="Apply in Normal Form", comment="+14: allow this entry when the effective awakening state is false.">;
+    AA_AWAKE_FRAME AwakeningSceneFrame
+        <name="Awakening Scene Frame", comment="+18: signed animation-frame threshold during the awakening scene; negative keeps actual state. See FPS/sentinel notes below.">;
+    AA_SWITCH ApplyWhenAwakened
+        <name="Apply in Awakened Form", comment="+1C: allow this entry when the effective awakening state is true. Every nonzero value is true; not a bitmask.">;
+    AA_SWITCH ReverseDrawAfterAwakening
+        <name="Reverse Visibility After Awakening", comment="+20: invert DrawState if ApplyWhenNormal is nonzero and AwakeAppearanceCnt > 0. Does not invert material/bone values.">;
+    AA_SWITCH AllowUltimatePreCutIn
+        <name="Allow During Ultimate Startup", comment="+24: during the acting side's direction_SPSKILL_PRE, zero suppresses this entry.">;
+    AA_SWITCH AllowUltimateMainAndDemo
+        <name="Allow During Ultimate Animation", comment="+28: during the acting side's ultimate main/demo, zero suppresses this entry; pre-hitstop bypasses this gate and +2C/+30 filters.">;
+    AA_EXCLUDED_ULTIMATE ExcludedUltimateIndex
+        <name="Excluded Ultimate Attack Number", comment="+2C: signed integer, NOT float. -1 disables filter; otherwise skip when GetUseSpSkillNo/U2_ID equals this value.">;
+    AA_REQUIRED_TEAM_ULTIMATE RequiredTeamUltimateId
+        <name="Required Team Ultimate ID", comment="+30: signed integer, NOT float. -1 disables filter; otherwise require the active pair/team SpSkillId to equal this value. Game-specific ID, not member number.">;
+
+    AA_SWITCH OverrideMaterialBlendRate
+        <name="Change Material Blending", comment="+34: nonzero writes MaterialBlendRate into both blend channels of the exactly named material. Independent of bone override.">;
+    float MaterialBlendRate
+        <name="Material Blend Amount", comment="+38: g_blendRate.x and .y, NOT UV offset. S4 material +78/+7C; Connections +70/+74. No clamp in this controller.">;
+    AA_SWITCH AllowWinScene
+        <name="Allow During Victory Scene", comment="+3C: during direction_SETTLE (victory scene), zero suppresses this entry.">;
+    AA_SWITCH OverrideBoneOpacity
+        <name="Change Bone Opacity", comment="+40: nonzero writes BoneOpacity to matching nuccChunkCoord instances in the clump.">;
+    float BoneOpacity
+        <name="Bone Opacity", comment="+44: local coordinate opacity at nuccCoord+38. Parent opacity also affects effective visibility. No clamp here.">;
+    AA_SWITCH HideEyeHighlights
+        <name="Hide Eye Highlights", comment="+48: nonzero hides eyelight_l and eyelight_r models in animation clumps; uses fixed names, not TargetName.">;
+    AA_SWITCH RequireCostumeBreak
+        <name="Require Broken Costume / Armor", comment="+4C: nonzero requires the player's costume/armor-break state. Zero imposes no armor-break condition.">;
+
+    AA_SWITCH EnabledForCostume[20]
+        <name="Enabled Costumes (0-19)", comment="+50..+9F: one full 32-bit toggle per zero-based costume slot 0..19. Not packed bits.">;
+} AA_RECORD <optimize=false, read=AA_ReadRecord>;
+
+string AA_ReadRecord(AA_RECORD &value) {
+    local string result;
+    SPrintf(result, "%d: %s", value.CharacterId, AA_ReadString(value.TargetName));
+    return result;
 }
-ApperenceAnm <optimize = false>;
+
+typedef struct {
+    BigEndian();
+    uint Size <name="Data Size", comment="nuccChunkBinary wrapper: byte count AFTER this big-endian size field">;
+    local int64 payloadStart = FTell();
+    local int64 payloadEnd = payloadStart + Size;
+    Assert(Size >= 16 && payloadEnd <= FileSize(), "appearanceAnm: invalid binary payload size");
+    LittleEndian();
+    uint Version <name="Format Version", comment="1001 in the supplied appearanceAnm; the audited loaders use a fixed 0xA0 record layout">;
+    uint Count <name="Number of Entries">;
+    local int64 tablePointerAddress = FTell();
+    int64 EntriesRelativeOffset <name="Entry List Offset", format=hex, comment="+08 in payload: self-relative record-table pointer, NOT padding; normally 8">;
+    if (EntriesRelativeOffset != 0) {
+        local int64 tableStart = tablePointerAddress + EntriesRelativeOffset;
+        Assert(tableStart >= payloadStart+16 && tableStart <= payloadEnd, "appearanceAnm: invalid table pointer");
+        Assert(Count <= (payloadEnd-tableStart)/160, "appearanceAnm: record table exceeds payload");
+        FSeek(tableStart);
+        if (Count > 0)
+            AA_RECORD Entries(payloadStart, payloadEnd)[Count] <name="Appearance Settings", optimize=false>;
+    } else if (Count != 0) {
+        Warning("appearanceAnm: null record-table pointer; game skips this table despite nonzero count");
+    }
+    // Referenced strings are displayed inside their records. Consume the
+    // remaining payload so the enclosing XFBIN parser reaches its next chunk.
+    FSeek(payloadEnd);
+    BigEndian();
+} ApperenceAnm <optimize=false>;
+
+// AwakeningSceneFrame is authored at 30 fps. Runtime uses
+// int(frame / (30.0 / FPS)). S4 scales once in CreateParam; Connections
+// scales in Ctrl. Only PL_ANM_AWA_CUTIN2 supplies a nonzero scene frame.
+// In S4 the *scaled* value == 9999 suppresses the entry; Connections
+// checks >= 9999. Therefore the two sentinel tests differ at other FPS.
+//
+// +2C/+30 apply only in the acting side's main/demo ultimate gate.
+// Team ID is obtained from GetPairSpSkillOrMainMemberId(..., 0, 1);
+// it is -1 outside the team-ultimate direction. Numeric IDs are kept
+// editable because team combinations/character IDs depend on the build.
+// The accompanying appearance_double_context/RESEARCH.md records the
+// field map, exact consumers, and recovered lookup tables.
+#endif

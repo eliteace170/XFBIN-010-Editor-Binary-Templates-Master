@@ -1,0 +1,120 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: binaryCommon.bt
+// Purpose: Helpers shared by the nuccChunkBinary parameter templates.
+//------------------------------------------------
+#ifndef CC2_BINARY_COMMON_BT
+#define CC2_BINARY_COMMON_BT
+
+// 64-bit string pointer. The offset is relative to the pointer itself.
+// 0 means "no text". Text is NUL-terminated (stock files pad it to 8 bytes).
+typedef struct
+{
+    int64 Offset <format=hex, comment="Relative to this field. 0 = no text.">;
+    if (Offset != 0 && startof(Offset) + Offset > 0 && startof(Offset) + Offset < FileSize())
+    {
+        FSeek(startof(Offset) + Offset);
+        string Text;
+        FSeek(startof(Offset) + 8);
+    }
+} TBinString <read=ReadBinString, optimize=false>;
+
+string ReadBinString(TBinString &v)
+{
+    if (exists(v.Text)) return v.Text;
+    return "";
+}
+
+// The same with a 32-bit offset, in the byte order that is active (Storm 3 tables).
+typedef struct
+{
+    int32 Offset <format=hex, comment="Relative to this field. 0 = no text.">;
+    if (Offset != 0 && startof(Offset) + Offset > 0 && startof(Offset) + Offset < FileSize())
+    {
+        FSeek(startof(Offset) + Offset);
+        string Text;
+        FSeek(startof(Offset) + 4);
+    }
+} TBin32String <read=ReadBin32String, optimize=false>;
+
+string ReadBin32String(TBin32String &v)
+{
+    if (exists(v.Text)) return v.Text;
+    return "";
+}
+
+typedef enum <int32> { BIN_NO = 0, BIN_YES = 1 } TBinBool;
+
+// Some tables have a different record size in Storm 4 and Connections, with
+// nothing in the header to tell them apart (often even the same version).
+// Returns 1 when text pointers read with this record size all land after the
+// table and inside the payload. ptrField = offset of a string pointer in a record.
+int BinStrideFits(int64 table, uint32 count, int stride, int ptrField, int64 payloadEnd)
+{
+    local uint32 i;
+    local int64 field;
+    local int64 value;
+    local int found = 0;
+    if (table + (int64)count * stride > payloadEnd) return 0;
+    for (i = 0; i < count && i < 64; i++)
+    {
+        field = table + (int64)i * stride + ptrField;
+        value = ReadInt64(field);
+        if (value == 0) continue;
+        if (field + value < table + (int64)count * stride || field + value >= payloadEnd) return 0;
+        found = 1;
+    }
+    return found;
+}
+
+// Big-endian tables of {stage name, count, placements}: size of one placement record.
+// pos = the size word. The first stage name follows the last placement.
+int PlacementSize(int64 pos)
+{
+    local int n = ReadUByte(pos + 10) * 256 + ReadUByte(pos + 11);
+    local int i;
+    local int64 r = pos + 16;
+    local int64 total = 0;
+    for (i = 0; i < n; i++) total += ReadUByte(r + i * 12 + 6) * 256 + ReadUByte(r + i * 12 + 7);
+    if (total == 0) return 0;
+    return (ReadUByte(r + 1) * (int64)65536 + ReadUByte(r + 2) * (int64)256 + ReadUByte(r + 3) - n * 12) / total;
+}
+
+// Tables from before Storm 4: 32-bit pointers, either byte order. pos = the size word.
+// 1 when records of this size fit: every text pointer at ptrField lands right after an
+// earlier text (or at the end of the table). ptrField -1 = no text, the size must match.
+int OldTableFits(int64 pos, uint32 size, int stride, int ptrField)
+{
+    local int be;
+    local int64 n;
+    local int64 i;
+    local int64 r;
+    local int64 v;
+    local int64 table;
+    local int64 tableEnd;
+    local int found = 0;
+    if (size < 16) return 0;
+    be = (ReadUByte(pos + 4) == 0);
+    if (be) n = ReadUByte(pos + 9) * (int64)65536 + ReadUByte(pos + 10) * (int64)256 + ReadUByte(pos + 11);
+    else n = ReadUByte(pos + 10) * (int64)65536 + ReadUByte(pos + 9) * (int64)256 + ReadUByte(pos + 8);
+    table = pos + 16;
+    tableEnd = table + n * stride;
+    if (n < 1 || tableEnd > pos + 4 + size) return 0;
+    if (ptrField < 0) return pos + 4 + size - tableEnd < 8;
+    local int loose = (ptrField >= 0x1000); // text may follow other data
+    ptrField = ptrField & 0xFFF;
+    for (i = 0; i < n; i++)
+    {
+        r = table + i * stride + ptrField;
+        if (be) v = ReadUByte(r) * (int64)16777216 + ReadUByte(r + 1) * (int64)65536 + ReadUByte(r + 2) * (int64)256 + ReadUByte(r + 3);
+        else v = ReadUByte(r + 3) * (int64)16777216 + ReadUByte(r + 2) * (int64)65536 + ReadUByte(r + 1) * (int64)256 + ReadUByte(r);
+        if (v == 0) continue;
+        v = r + v;
+        if (v < tableEnd || v >= pos + 4 + size) return 0;
+        if (v > tableEnd && !loose && ReadUByte(v - 1) != 0) return 0;
+        found = 1;
+    }
+    return found;
+}
+
+#endif // CC2_BINARY_COMMON_BT

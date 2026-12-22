@@ -1,0 +1,34 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: flagprm.bt
+// Purpose: flagprm: one empty 16-byte flag record per character ID.
+//------------------------------------------------
+// Every flag is 0 in all stock files, so their meaning is not known.
+#ifndef CC2_FLAGPRM_BT
+#define CC2_FLAGPRM_BT
+
+typedef struct { uint32 Flag[4]; } TFlagRecord <read=ReadFlagRecord>;
+string ReadFlagRecord(TFlagRecord &e)
+{
+    local string s;
+    SPrintf(s, "%X %X %X %X", e.Flag[0], e.Flag[1], e.Flag[2], e.Flag[3]);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint32 Count;
+    if (Count > 0) TFlagRecord Characters[Count];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} flagprm <optimize=false>;
+
+#ifndef XFBIN
+flagprm FlagprmData;
+#endif
+
+#endif

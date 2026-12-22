@@ -1,0 +1,81 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: mobLoiteringRootParam.bt
+// Purpose: mobLoiteringRootParam: walking routes of villagers.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Connections. Version 1000. Record size 0x18.
+#ifndef CC2_MOBLOITERINGROOTPARAM_BT
+#define CC2_MOBLOITERINGROOTPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    uint32 ProgressMask[12] <format=hex, comment="Bit mask of the story progress in which the route is used.">;
+    float StartX;
+    float StartY;
+    float StartZ;
+    float EndX;
+    float EndY;
+    float EndZ;
+    float Angle;
+} TMobLoiteringRootParam_mobroute <read=Read_TMobLoiteringRootParam_mobroute, optimize=false>;
+
+string Read_TMobLoiteringRootParam_mobroute(TMobLoiteringRootParam_mobroute &e)
+{
+    local string s;
+    SPrintf(s, "%g  %g  %g", e.StartX, e.StartY, e.StartZ);
+    return s;
+}
+
+typedef struct
+{
+    TBinString Area;
+    int32 RouteCount;
+    int32 Unused_0C <comment="0 in every stock file.">;
+    int64 RoutesOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (RoutesOffset != 0 && RouteCount > 0)
+    {
+        FSeek(startof(RoutesOffset) + RoutesOffset);
+        TMobLoiteringRootParam_mobroute Routes[RouteCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TMobLoiteringRootParam <read=Read_TMobLoiteringRootParam, optimize=false>;
+
+string Read_TMobLoiteringRootParam(TMobLoiteringRootParam &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.Area));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TMobLoiteringRootParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} mobLoiteringRootParam <optimize=false>;
+
+#ifndef XFBIN
+mobLoiteringRootParam MobLoiteringRootParamData;
+#endif
+
+#endif

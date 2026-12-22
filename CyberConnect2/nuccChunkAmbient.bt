@@ -1,0 +1,51 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkAmbient.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: Ambient (base, shadow side) light color of a scene
+//  Category: 
+// File Mask: 
+//  ID Bytes: 
+//   History: 
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// NX nuccChunkAmbient::Parse 0x71010D8BE8, S4 0x140A78B30: reads 16 bytes, all versions.
+// Both builds copy them WITHOUT the big-endian conversion every other chunk gets, so on
+// Switch and PC the stored color only becomes usable once an animation sets it.
+// nuccAnmCtrlAmbient::SetKey 0x71011578A0: curve 0 = color, curve 1 = intensity.
+// Final ambient = current ambient x (1 - intensity) + this color x intensity
+// (NX ns2::ccLightManager::GetAmbientColor 0x71004D6E00, S4 0x1408602E4).
+typedef struct
+{
+    f32 R <comment="Red, 0 to 1. Starting value only: the animation (Ambient entry, curve 0) replaces it every frame.">;
+    f32 G <comment="Green, 0 to 1. Starting value only: the animation (Ambient entry, curve 0) replaces it every frame.">;
+    f32 B <comment="Blue, 0 to 1. Starting value only: the animation (Ambient entry, curve 0) replaces it every frame.">;
+    f32 A <comment="Alpha. Loaded with the color but has no known use for lighting. 1 in every file; an animation also sets it to 1.">;
+
+    local int bgcolor_ambient <hidden=true> = (int)((R > 1.0 ? 1.0 : R) * 0xFF)
+        + (int)((G > 1.0 ? 1.0 : G) * 0xFF) * 0x100 + (int)((B > 1.0 ? 1.0 : B) * 0xFF) * 0x10000;
+} TAmbientColor <bgcolor=bgcolor_ambient, read=ReadTAmbientColor>;
+
+string ReadTAmbientColor( TAmbientColor& value )
+{
+    local string str;
+    SPrintf( str, "RGB %.3f, %.3f, %.3f", value.R, value.G, value.B );
+    return str;
+}
+
+typedef struct
+{
+    struct TAmbientColor Color <comment="Light that hits everything evenly, also the shadow side. Strength is not stored here: it is 1 until an animation changes it.">;
+} TNuccAmbient <read=ReadTNuccAmbient>;
+
+string ReadTNuccAmbient( TNuccAmbient& value )
+{
+    local string str;
+    SPrintf( str, "Ambient light, %s", ReadTAmbientColor( value.Color ) );
+    return str;
+}

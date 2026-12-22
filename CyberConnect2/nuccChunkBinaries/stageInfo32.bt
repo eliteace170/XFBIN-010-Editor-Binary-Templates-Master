@@ -1,0 +1,185 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: stageInfo32.bt
+// Purpose: stageInfo32: stage list with 32-bit pointers.
+//------------------------------------------------
+// The Storm 4 fields of stageinfoS4.bt with 4-byte pointers and no padding.
+// Seen in: 2020 patch stage\WIN32\AdvStageInfo.bin.xfbin. Version 1010, little-endian.
+// Stage = 0x104 bytes, object = 0x70 bytes, near area = 0x0C bytes.
+// See stageinfoS4.bt for what each field does.
+#ifndef CC2_STAGEINFO32_BT
+#define CC2_STAGEINFO32_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+typedef enum <int32> { Clear = 0, Snow = 1, Rain = 2 } TStageWeather;
+typedef enum <int32>
+{
+    StageClump = 0, StageAnm = 1, Clump2 = 2, Animation2 = 3,
+    Tree = 4, GrassLow = 5, GrassHigh = 6,
+    BreakGimmick = 7, ActionGimmick = 8, ContactGimmick = 9,
+    PhysicsClump = 10, BreakAnimation = 11
+} TStageObjectType;
+#endif
+
+typedef struct { uchar A, B, G, R; } TS32Color <read=ReadS32Color, bgcolor=S32ColorValue>;
+string ReadS32Color(TS32Color &v)
+{
+    local string s;
+    SPrintf(s, "R:%u G:%u B:%u A:%u", v.R, v.G, v.B, v.A);
+    return s;
+}
+int S32ColorValue(TS32Color &v) { return (uint32)v.R | ((uint32)v.G << 8) | ((uint32)v.B << 16); }
+
+typedef struct
+{
+    TBin32String ObjectPath;
+    TBin32String ObjectName;
+    TBin32String PositionPath;
+    TBin32String PositionName;
+    TStageObjectType ObjectType;
+    float AnimationSpeed;
+    TBinBool Cull;
+    TBinBool RigidBody;
+    int32 RigidOption;
+    TBin32String EffectPath;
+    TBin32String BreakEffect;
+    float BreakEffectScale;
+    TBin32String HitEffect;
+    float HitEffectScale;
+    TBin32String AfterEffect;
+    float AfterEffectScale;
+    TBinBool RandomPlay;
+    int32 WaitMin;
+    int32 WaitMax;
+    TBin32String WallEffect;
+    int32 BreakCondition;
+    TBinBool WallMode;
+    TBin32String WallState1;
+    TBin32String WallState2;
+    float GimmickScale;
+    TBin32String Sound;
+    int32 SoundFrame;
+    int32 Param_6C;
+} TS32Object <read=ReadS32Object, optimize=false>;
+string ReadS32Object(TS32Object &v) { return ReadBin32String(v.ObjectName); }
+
+typedef struct
+{
+    TBin32String StageName;
+    float Height;
+    float Width;
+} TS32NearArea <read=ReadS32NearArea, optimize=false>;
+string ReadS32NearArea(TS32NearArea &v) { return ReadBin32String(v.StageName); }
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    TBin32String StageName;
+    TBin32String StageMessage;
+    TBin32String MusicMessage;
+    int32 FileCount;
+    int32 FilesOffset <format=hex, comment="Relative to this field.">;
+    int32 ObjectCount;
+    int32 ObjectsOffset <format=hex, comment="Relative to this field.">;
+    TStageWeather Weather;
+    TS32Color PlayerAmbientColor;
+    TS32Color RayCutoffColorShade;
+    TS32Color EffectAmbientColor;
+    TS32Color UnknownColor1;
+    TBinBool BrightnessContrast;
+    float BrightnessCorrection;
+    float ContrastCorrection;
+    TBinBool EnableLensFlare;
+    int32 LensFlareType;
+    float LensFlareX;
+    float LensFlareY;
+    float LensFlareZ;
+    float LensFlareAlpha;
+    TS32Color ParallelAmbientColor;
+    TS32Color RayCutoffNormalColor;
+    float LightX;
+    float LightY;
+    float LightZ;
+    TBinBool EnableShadowColor;
+    TS32Color ShadowColor;
+    TBinBool EnableFog;
+    float FogNear;
+    float FogFar;
+    float FogAmount;
+    TS32Color FogColor;
+    TBinBool EnableMonoFilter;
+    float MonoCb;
+    float MonoCr;
+    float MonoAlpha;
+    TBinBool EnableGlare;
+    float GlareParam1;
+    float GlareParam2;
+    float GlareStrength;
+    float CelShade;
+    TBinBool SoftFocus;
+    float SoftFocusAmount;
+    TBinBool EnableDoF;
+    float FocusDistance;
+    float DoFNear;
+    float DoFFar;
+    float DoFBlur;
+    TBinBool DoFNoEdgeBlur;
+    TBinBool EnableSunShaft;
+    float SunNear;
+    float SunFar;
+    float SunStrength;
+    TS32Color SunColor;
+    float SunX;
+    float SunY;
+    float SunZ;
+    float BlurWidth;
+    float SunAttenuation;
+    TS32Color UnknownColor2;
+    int32 NearAreaCount;
+    int32 NearAreasOffset <format=hex>;
+    int32 LoadStageCount;
+    int32 LoadStagesOffset <format=hex>;
+    if (FileCount > 0)
+    {
+        FSeek(EntryStart + 0x10 + FilesOffset);
+        TBin32String Files[FileCount] <optimize=false>;
+    }
+    if (ObjectCount > 0)
+    {
+        FSeek(EntryStart + 0x18 + ObjectsOffset);
+        TS32Object Objects[ObjectCount] <optimize=false>;
+    }
+    if (NearAreaCount > 0)
+    {
+        FSeek(EntryStart + 0xF8 + NearAreasOffset);
+        TS32NearArea NearAreas[NearAreaCount] <optimize=false>;
+    }
+    if (LoadStageCount > 0)
+    {
+        FSeek(EntryStart + 0x100 + LoadStagesOffset);
+        TBin32String LoadStages[LoadStageCount] <optimize=false>;
+    }
+    FSeek(EntryStart + 0x104);
+} TS32Stage <read=ReadS32Stage, optimize=false>;
+string ReadS32Stage(TS32Stage &v) { return ReadBin32String(v.StageName); }
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0) TS32Stage Stages[Count] <optimize=false>;
+    FSeek(End);
+} stageInfo32 <optimize=false>;
+
+#ifndef XFBIN
+stageInfo32 StageInfo32Data;
+#endif
+
+#endif

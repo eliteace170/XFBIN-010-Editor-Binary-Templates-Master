@@ -1,0 +1,217 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: stageInfoStorm3.bt
+// Purpose: stageInfoStorm3: stage list of the games before Storm 4.
+//------------------------------------------------
+// Big-endian with 32-bit pointers (the older layouts of StageInfo; see stageinfoS4.bt).
+// Version  Seen in                                  Stage  Object
+// 1002     Storm 2, Generations (stage_info)        0x98   0x30
+// 1003     JoJo All Star Battle                     0xC0   0x38
+// 1009     Storm 3                                  0xD8   0x4C
+// 1010     Revolution, one leftover Storm 4 file    0xDC   0x4C
+// Fields were matched by order and stored values to the Storm 4 layout.
+#ifndef CC2_STAGEINFOSTORM3_BT
+#define CC2_STAGEINFOSTORM3_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int32> { S3_Clear = 0, S3_Snow = 1, S3_Rain = 2 } TS3Weather;
+typedef enum <int32>
+{
+    S3_StageClump = 0, S3_StageAnm = 1, S3_Clump2 = 2, S3_Animation2 = 3,
+    S3_Tree = 4, S3_GrassLow = 5, S3_GrassHigh = 6,
+    S3_BreakGimmick = 7, S3_ActionGimmick = 8, S3_ContactGimmick = 9
+} TS3ObjectType;
+
+typedef struct { uchar R, G, B, A; } TS3Color <read=ReadS3Color, bgcolor=S3ColorValue>;
+string ReadS3Color(TS3Color &v)
+{
+    local string s;
+    SPrintf(s, "R:%u G:%u B:%u A:%u", v.R, v.G, v.B, v.A);
+    return s;
+}
+int S3ColorValue(TS3Color &v) { return (uint32)v.R | ((uint32)v.G << 8) | ((uint32)v.B << 16); }
+
+typedef struct (uint32 FileVersion)
+{
+    TBin32String ObjectPath;
+    TBin32String ObjectName;
+    TBin32String PositionPath;
+    TBin32String PositionName;
+    TS3ObjectType ObjectType;
+    if (FileVersion == 1002)
+    {
+        int32 Param_14;
+        int32 Param_18;
+        float AnimationSpeed;
+        TBinBool Param_20;
+        TBinBool Param_24;
+        int32 WaitMin;
+        int32 WaitMax;
+    }
+    else if (FileVersion == 1003)
+    {
+        int32 Param_14;
+        float AnimationSpeed;
+        int32 Param_1C;
+        int32 Unused_20[3];
+        int32 WaitMin;
+        int32 WaitMax;
+        int32 Unused_34;
+    }
+    else
+    {
+    float AnimationSpeed;
+    TBinBool Cull;
+    TBinBool RandomPlay;
+    int32 WaitMin;
+    int32 WaitMax;
+    TBin32String WallEffect;
+    int32 BreakCondition;
+    TBinBool WallMode;
+    TBin32String WallState1;
+    TBin32String WallState2;
+    float GimmickScale;
+    TBin32String Sound;
+    int32 SoundFrame;
+    int32 Unused_48;
+    }
+} TS3StageObject <read=ReadS3StageObject, optimize=false>;
+string ReadS3StageObject(TS3StageObject &v) { return ReadBin32String(v.ObjectName); }
+
+typedef struct { TBin32String StageName; float Height; float Width; } TS3NearArea <read=ReadS3NearArea, optimize=false>;
+string ReadS3NearArea(TS3NearArea &v) { return ReadBin32String(v.StageName); }
+
+typedef struct (uint32 FileVersion)
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    local int StageSize <hidden=true> = 0xDC;
+    if (FileVersion == 1002) StageSize = 0x98;
+    if (FileVersion == 1003) StageSize = 0xC0;
+    if (FileVersion == 1009) StageSize = 0xD8;
+    TBin32String StageName;
+    if (FileVersion >= 1009) TBin32String StageMessage;
+    int32 FileCount;
+    int32 FilesOffset <format=hex, comment="Relative to this field.">;
+    int32 ObjectCount;
+    int32 ObjectsOffset <format=hex, comment="Relative to this field.">;
+    if (FileVersion >= 1009) TS3Weather Weather;
+    if (FileVersion == 1002)
+    {
+        float Param_14[4];
+        float Param_24[4] <comment="Looks like a position and a rotation in degrees.">;
+        float Param_34[3] <comment="Looks like a position.">;
+    }
+    TS3Color PlayerAmbientColor;
+    TS3Color RayCutoffColorShade;
+    TS3Color EffectAmbientColor;
+    TS3Color UnknownColor1;
+    TS3Color ParallelAmbientColor;
+    TS3Color RayCutoffNormalColor;
+    float LightX;
+    float LightY;
+    float LightZ;
+    if (FileVersion >= 1003) TBinBool EnableShadowColor;
+    TS3Color ShadowColor;
+    if (FileVersion >= 1003) TBinBool EnableFog;
+    float FogNear;
+    float FogFar;
+    float FogAmount;
+    TS3Color FogColor;
+    if (FileVersion >= 1003) TBinBool EnableMonoFilter;
+    float MonoCb;
+    float MonoCr;
+    float MonoAlpha;
+    if (FileVersion >= 1003) TBinBool EnableGlare;
+    float GlareParam1;
+    float GlareParam2;
+    float GlareStrength;
+    float CelShade <comment="0 in every stock file.">;
+    if (FileVersion >= 1003) TBinBool SoftFocus;
+    float SoftFocusAmount;
+    if (FileVersion >= 1003)
+    {
+        TBinBool EnableDoF;
+        float FocusDistance;
+        float DoFNear;
+        float DoFFar;
+        float DoFBlur;
+        TBinBool DoFNoEdgeBlur;
+        TBinBool EnableSunShaft;
+        float SunNear;
+        float SunFar;
+        float SunStrength;
+        TS3Color SunColor;
+        float SunX;
+        float SunY;
+        float SunZ;
+        float BlurWidth;
+        float SunAttenuation;
+    }
+    if (FileVersion >= 1010) TS3Color UnknownColor2;
+    if (FileVersion >= 1009)
+    {
+        int32 NearAreaCount;
+        int32 NearAreasOffset <format=hex, comment="Relative to this field.">;
+        int32 LoadStageCount;
+        int32 LoadStagesOffset <format=hex, comment="Relative to this field.">;
+    }
+    Assert(FTell() == EntryStart + StageSize, "Wrong stage record size");
+    if (FileCount > 0)
+    {
+        FSeek(startof(FilesOffset) + FilesOffset);
+        TBin32String Files[FileCount] <optimize=false>;
+    }
+    if (ObjectCount > 0)
+    {
+        FSeek(startof(ObjectsOffset) + ObjectsOffset);
+        local int ObjectIndex <hidden=true>;
+        for (ObjectIndex = 0; ObjectIndex < ObjectCount; ObjectIndex++) TS3StageObject Objects(FileVersion) <optimize=false>;
+    }
+    if (FileVersion >= 1009)
+    {
+        if (NearAreaCount > 0)
+        {
+            FSeek(startof(NearAreasOffset) + NearAreasOffset);
+            TS3NearArea NearAreas[NearAreaCount] <optimize=false>;
+        }
+        if (LoadStageCount > 0)
+        {
+            FSeek(startof(LoadStagesOffset) + LoadStagesOffset);
+            TBin32String LoadStages[LoadStageCount] <optimize=false>;
+        }
+    }
+    FSeek(EntryStart + StageSize);
+} TS3Stage <read=ReadS3Stage, optimize=false>;
+string ReadS3Stage(TS3Stage &v) { return ReadBin32String(v.StageName); }
+
+// 1 when pos (the size word) starts a big-endian stage file of a known version.
+int S3StageKnown(int64 pos)
+{
+    if (ReadUByte(pos + 4) != 0 || ReadUByte(pos + 5) != 0 || ReadUByte(pos + 6) != 3) return 0;
+    local uchar v = ReadUByte(pos + 7);
+    return v == 0xEA || v == 0xEB || v == 0xF1 || v == 0xF2;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this size field. The whole file is big-endian.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    local uint32 StageIndex <hidden=true>;
+    for (StageIndex = 0; StageIndex < Count; StageIndex++) TS3Stage Stages(Version) <optimize=false>;
+    FSeek(End);
+    LittleEndian();
+} stageInfoStorm3 <optimize=false>;
+
+#ifndef XFBIN
+stageInfoStorm3 StageInfoStorm3Data;
+#endif
+
+#endif

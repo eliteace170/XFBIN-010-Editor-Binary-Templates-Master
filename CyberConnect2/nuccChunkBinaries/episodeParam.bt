@@ -1,0 +1,106 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: episodeParam.bt
+// Purpose: episodeParam: story episodes.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Connections. Version 1000. Record size 0x18 or 0x38.
+#ifndef CC2_EPISODEPARAM_BT
+#define CC2_EPISODEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 SceneNo;
+    int32 Type;
+    TBinString SceneId;
+    int32 Param_10;
+    int32 Param_14;
+} TEpisodeParam_episodescene <read=Read_TEpisodeParam_episodescene, optimize=false>;
+
+string Read_TEpisodeParam_episodescene(TEpisodeParam_episodescene &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s", e.SceneNo, ReadBinString(e.SceneId));
+    return s;
+}
+
+typedef struct
+{
+    TBinString EpisodeId;
+    int32 Param_08;
+    int32 SceneCount;
+    int64 ScenesOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (ScenesOffset != 0 && SceneCount > 0)
+    {
+        FSeek(startof(ScenesOffset) + ScenesOffset);
+        TEpisodeParam_episodescene Scenes[SceneCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TEpisodeParam <read=Read_TEpisodeParam, optimize=false>;
+
+string Read_TEpisodeParam(TEpisodeParam &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.EpisodeId));
+    return s;
+}
+
+typedef struct
+{
+    TBinString EpisodeId;
+    int32 Chapter;
+    int32 Unused_0C <comment="0 in every stock file.">;
+    TBinString OutlineMessageId[3] <optimize=false>;
+    int32 SceneCount;
+    int32 Unused_2C <comment="0 in every stock file.">;
+    int64 ScenesOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (ScenesOffset != 0 && SceneCount > 0)
+    {
+        FSeek(startof(ScenesOffset) + ScenesOffset);
+        TEpisodeParam_episodescene Scenes[SceneCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TEpisodeParamConnections <read=Read_TEpisodeParamConnections, optimize=false>;
+
+string Read_TEpisodeParamConnections(TEpisodeParamConnections &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.EpisodeId), ReadBinString(e.OutlineMessageId[0]));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    // Two record sizes exist.
+    if (Count > 0 && BinStrideFits(FTell(), Count, 0x38, 0x0, PayloadEnd))
+        TEpisodeParamConnections Entries[Count] <optimize=false>;
+    else if (Count > 0)
+        TEpisodeParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} episodeParam <optimize=false>;
+
+#ifndef XFBIN
+episodeParam EpisodeParamData;
+#endif
+
+#endif

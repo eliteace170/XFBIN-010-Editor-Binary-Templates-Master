@@ -1,0 +1,27 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: gimmick.bt
+// Purpose: gimmick: stage gimmick table (no entries in any stock file).
+//------------------------------------------------
+// Only an empty Connections table (version 1004) is readable; the Storm 4 file is encrypted.
+#ifndef CC2_GIMMICK_BT
+#define CC2_GIMMICK_BT
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex>;
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} gimmick <optimize=false>;
+
+#ifndef XFBIN
+gimmick GimmickData;
+#endif
+
+#endif

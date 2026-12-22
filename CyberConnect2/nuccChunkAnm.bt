@@ -14,141 +14,179 @@
 
 #include "/../include.h";
 
-// IDA context: NSUNS3HD_NX nuccChunkAnm::Parse @ 0x71010D95E0.
-// Wire sizes come from its read-size switch; original member names are absent.
-// Animation time uses 3000 ticks/second in the examined engine. A 100-tick
-// interval is one sample at 30 FPS, and a 50-tick interval is one at 60 FPS.
-// CurveHeaders precede all curve payloads; each payload is rounded to 4 bytes.
-// Table formats receive FrameSize in runtime memory; that extra word is NOT
-// serialized before their values. See IDA_STRUCTURE_CONTEXT.md for evidence.
+// NX Storm 3 nuccChunkAnm::Parse 0x71010D95E0, Storm 4 0x140A81530, Connections 0x1412BD990.
+// All versions seen (0x63 to 0x7A) share this layout; only two things depend on the version:
+//   up to 0x65 the FrameSize word is absent (the engine uses 3000 / 30 = 100),
+//   before 0x68 ClumpIndex is a page-local chunk slot instead of a ChunkReferences number.
+// Animation time is counted in ticks, 3000 per second: 100 ticks = 1 frame at 30 fps.
+//
+// The two index tables of a page must not be mixed up:
+//   ChunkReferences[n] (GetExtRefIndex): ClumpIndex, BoneMaterialIndex, ModelIndex
+//   ChunkMapIndices[pageStart + n] (GetIndex): OtherEntryChunkIndices
+//
+// Each entry animates one object. All its CurveHeaders come first, then the key data of each
+// curve in the same order, each block padded to 4 bytes.
+// Three kinds of curve data (CurveFormat):
+//   Fixed   one constant value for the whole animation
+//   Linear  keys with their own time, blended; a last key with time -1 closes the list
+//   Tbl     one value per FrameSize ticks (AnmLength / FrameSize + 1 values), blended
+//   Tbl with NoInterp: the same table, each value is held until the next one. Exception: at 60 fps
+//   Connections (0x141303AC0) can blend FloatTblNoInterp for the UV scroll and scale of materials
 
 typedef struct
 {
-    if (parentof(this).Version != 0x78 && parentof(this).Version != 0x66 && parentof(this).Version != 0x68 && parentof(this).Version != 0x79 && parentof(this).Version != 0x7A)
+    u32 AnmLength <read=ReadTAnmTicks, comment="Duration in ticks: 3000 = 1 second, 100 = 1 frame at 30 fps. The animation ends or loops when its time gets here.">;
+    if (parentof(this).Version > 0x65)
     {
-        u8 Data[parentof(this).Size];
+        u32 FrameSize <read=ReadTAnmTicks, comment="Ticks between two values in the Tbl curves. 100 in every file checked (30 values per second).">;
     }
     else
     {
-    //Printf(Str("%s\n", Xfbin.ChunkTable.ChunkNames.ChunkNames[Xfbin.ChunkTable.ChunkMaps[parentof(this).ChunkMapIndex].ChunkNameIndex].Data));
-    u32 AnmLength; // Duration in animation ticks, not a frame count.
-    u32 FrameSize; // Uniform sample interval in ticks, not a byte count.
+        local u32 FrameSize <hidden=true> = 100;
+    }
 
-    u16 EntryCount;
-    u16 LoopFlag; // Parser retains bit 0 as the looping flag.
-    u16 ClumpCount;
-    u16 OtherEntryCount;
-    u16 OtherIndexCount;
-    u16 CoordCount;
+    u16 EntryCount <comment="Number of entries (animated objects) at the end of the chunk.">;
+    u16 LoopFlag <comment="1 = the animation loops, 0 = it stops on its last frame. Only bit 0 is used.">;
+    u16 ClumpCount <comment="Number of models (clumps) this animation drives.">;
+    u16 OtherEntryCount <comment="Number of animated objects that are not part of a clump: camera and lights.">;
+    u16 OtherIndexCount <comment="Number of extra chunks listed after those. 0 in every file checked.">;
+    u16 CoordCount <comment="Number of parent links in CoordParents.">;
 
-    local int i;
+    local int i <hidden=true>;
 
     struct{
     for (i = 0; i < ClumpCount; i++)
         {
             struct
             {
-                u32 ClumpIndex;
-                u16 BoneMaterialCount;
-                u16 ModelCount;
+                u32 ClumpIndex <comment="The model to animate: number in this page's ChunkReferences (page-local chunk slot before version 0x68).">;
+                u16 BoneMaterialCount <comment="Number of bones and materials of this model listed below.">;
+                u16 ModelCount <comment="Number of meshes of this model listed below.">;
                 
-                local int bm;
+                local int bm <hidden=true>;
                 struct
                 {
                     for (bm=0; bm<BoneMaterialCount; bm++)
                     {
                         struct{
-                            u32 BoneMaterialIndex;
-                        }ClumpChild <read = ReadTClumpChild(this.BoneMaterialIndex, parentof(parentof(parentof(parentof(this)))))>;
+                            u32 BoneMaterialIndex <comment="Bone (nuccChunkCoord) or material: number in this page's ChunkReferences.">;
+                        }ClumpChild <read = ReadTClumpChild(this.BoneMaterialIndex, parentof(parentof(parentof(parentof(this))))), comment="One bone or material of the model.">;
                     }
-                }BoneMaterialIndices;
+                }BoneMaterialIndices <comment="Bones and materials. The CoordIndex of entries and parent links is a position in this list, from 0.">;
                 
-                local int m;
+                local int m <hidden=true>;
                 struct
                 {
                     for (m=0; m<ModelCount; m++)
                     {
                         struct{
-                            u32 ModelIndex;
-                        }Model <read = ReadTClumpChild(this.ModelIndex, parentof(parentof(parentof(parentof(this)))))>;
+                            u32 ModelIndex <comment="Mesh (nuccChunkModel) or billboard: number in this page's ChunkReferences.">;
+                        }Model <read = ReadTClumpChild(this.ModelIndex, parentof(parentof(parentof(parentof(this))))), comment="One mesh of the model.">;
                     }
-                }ModelIndices;
-            } Clump <read= ReadTClump(this.ClumpIndex, parentof(parentof(this)))>;
+                }ModelIndices <comment="Meshes of this clump that the animation draws.">;
+            } Clump <read= ReadTClump(this.ClumpIndex, parentof(parentof(this))), comment="One model and the bones, materials and meshes that the animation uses from it.">;
         }
-    }Clumps;
+    }Clumps <comment="Models driven by this animation. The ClumpIndex of entries and parent links is a position in this list, from 0.">;
     
 
-    // Two consecutive page-local GetIndex tables. Clump child mappings above
-    // instead use GetExtRefIndex (ClumpIndex does too from version 0x68 onward).
-    u32 OtherEntryChunkIndices[OtherEntryCount + OtherIndexCount];
+    // Two consecutive tables of page-local chunk slots (GetIndex), unlike the clump lists above.
+    u32 OtherEntryChunkIndices[OtherEntryCount + OtherIndexCount] <comment="Cameras and lights as page-local chunk slots, then the extra chunks. ClumpIndex -1 with CoordIndex n means item n here.">;
 
     // This is bones parents: first u32 is parent, second u32 is child (or current bone)
+    // NX nuccAnm::ConstructCoord 0x71010CC3A8 calls nuccCoord::SetParent for each pair.
     struct
     {
         for (i = 0; i < CoordCount; i++)
         {
             struct 
             {   
-                struct TAnmCoord Parent <read = ReadTAnmCoordParent(this, parentof(parentof(parentof(this))))>;
-                struct TAnmCoord Child <read = ReadTAnmCoord(this,  parentof(parentof(parentof(this))))>;
+                struct TAnmCoord Parent <read = ReadTAnmCoordParent(this, parentof(parentof(parentof(this)))), comment="The bone to attach to.">;
+                struct TAnmCoord Child <read = ReadTAnmCoord(this,  parentof(parentof(parentof(this)))), comment="The bone that gets attached and follows the parent. -1 and 65535 = this link is ignored.">;
 
-            } CoordParent;
+            } CoordParent <comment="Attaches the Child bone to the Parent bone, also between two models (a weapon in a hand).">;
             
         }
 
-    } CoordParents;
+    } CoordParents <comment="Bone parent links applied when the animation starts.">;
     
     
     struct { 
-        struct TEntry Entry[EntryCount] <read = ReadTEntry(this, parentof(parentof(this)))>; 
-        } Entries;
+        struct TEntry Entry[EntryCount] <read = ReadTEntry(this, parentof(parentof(this))), comment="Animation of one bone, material, camera or light.">; 
+        } Entries <comment="The animation itself: one entry per animated bone, material, camera or light.">;
 
-    }
 } TNuccAnm;
 
 
 
 typedef struct
 {
-    s16 ClumpIndex;
-    u16 CoordIndex;
+    s16 ClumpIndex <comment="Which model: position in the Clumps list from 0. -1 = not in a model, use the OtherEntryChunkIndices list.">;
+    u16 CoordIndex <comment="Which object: position from 0 in that clump's bone and material list, or in the other list when ClumpIndex is -1.">;
     
 } TAnmCoord;
 
 typedef struct
 {
-    struct TAnmCoord Parent;
-    struct TAnmCoord Child;
-} TCoordParent;
+    struct TAnmCoord Parent <comment="The bone to attach to.">;
+    struct TAnmCoord Child <comment="The bone that gets attached and follows the parent. -1 and 65535 = this link is ignored.">;
+} TCoordParent <read=ReadTCoordParentLink>;
+
+string ReadTCoordParentLink(TCoordParent& value)
+{
+    local string str;
+    SPrintf(str, "clump %d bone %d follows clump %d bone %d",
+        value.Child.ClumpIndex, value.Child.CoordIndex,
+        value.Parent.ClumpIndex, value.Parent.CoordIndex);
+    return str;
+}
 
 typedef struct
 {
-    u16 CurveIndex;
-    u16 CurveFormat <read=ReadTAnmCurveFormat>;
-    u16 FrameCount;
-    s16 CurveFlags; // NX parser endian-converts this word but does not use it here.
+    u16 CurveIndex <comment="Which property this curve drives; its name is in the summary of this curve. The numbering depends on EntryFormat.">;
+    u16 CurveFormat <read=ReadTAnmCurveFormat, comment="How the values are stored: Fixed = one constant, Linear = keys with a time, Tbl = one value per FrameSize.">;
+    u16 FrameCount <comment="Number of values or keys. 1 for Fixed; keyed curves count the closing key with time -1.">;
+    s16 CurveFlags <comment="Not used: the engine never reads it. Exporter leftovers, random values.">;
 } TCurveHeader <read=ReadTCurveHeader>;
 
 typedef struct
 {
-    struct TAnmCoord Coord;
+    struct TAnmCoord Coord <comment="The object that this entry animates.">;
 
-    u16 EntryFormat <read=ReadTAnmEntryFormat>;
-    u16 CurveCount;
+    u16 EntryFormat <read=ReadTAnmEntryFormat, comment="Kind of object: 1 bone, 2 camera, 4 material, 5 directional light, 6 point light, 8 ambient light, 9 morph.">;
+    u16 CurveCount <comment="Number of curves. Bones use 4: location, rotation, scale and opacity.">;
 
-    struct TCurveHeader CurveHeaders[CurveCount];
+    struct TCurveHeader CurveHeaders[CurveCount] <comment="Describes each curve. The values follow in the same order.">;
 
-    local int i;
+    local int i <hidden=true>;
 
     for (i = 0; i < CurveCount; i++)
     {
         struct {
-            local u16 EntryFormatForRead = EntryFormat;
-            local u16 CurveIndexForRead = CurveHeaders[i].CurveIndex;
-            local u16 CurveFormatForRead = CurveHeaders[i].CurveFormat;
+            local u16 EntryFormatForRead <hidden=true> = EntryFormat;
+            local u16 CurveIndexForRead <hidden=true> = CurveHeaders[i].CurveIndex;
+            local u16 CurveFormatForRead <hidden=true> = CurveHeaders[i].CurveFormat;
 
             switch (CurveHeaders[i].CurveFormat)
             {
+                // Formats 1, 3 and 4: Parse gives them a size, but no key reader exists for them.
+                case 0x01:
+                    if (CurveHeaders[i].FrameCount > 0)
+                    {
+                        u8 UnusedKeys[((CurveHeaders[i].FrameCount * 3 + 3) / 4) * 4] <comment="Unused curve format 1: loaded but never applied. Not seen in any file.">;
+                    }
+                    break;
+                case 0x03:
+                    if (CurveHeaders[i].FrameCount > 0)
+                    {
+                        u8 UnusedKeys[CurveHeaders[i].FrameCount * 4] <comment="Unused curve format 3: loaded but never applied. Not seen in any file.">;
+                    }
+                    break;
+                case 0x04:
+                    if (CurveHeaders[i].FrameCount > 0)
+                    {
+                        u8 UnusedKeys[CurveHeaders[i].FrameCount * 16] <comment="Unused curve format 4: loaded but never applied. Not seen in any file.">;
+                    }
+                    break;
                 case 0x05:
                 case 0x08:
                 case 0x15:
@@ -158,20 +196,20 @@ typedef struct
                         case 0x01:
                             if (CurveHeaders[i].CurveFormat == 0x08 || CurveHeaders[i].CurveFormat == 0x09)
                             {
-                                struct TVector3 BoneRotationEuler[CurveHeaders[i].FrameCount] <optimize=false>;
+                                struct TVector3 BoneRotationEuler[CurveHeaders[i].FrameCount] <optimize=false, comment="Constant rotation as X, Y, Z angles in degrees.">;
                             }
                             else
                             {
                                 switch (CurveHeaders[i].CurveIndex)
                                 {
                                     case 0:
-                                        struct TVector3 BoneLocation[CurveHeaders[i].FrameCount] <optimize=false>;
+                                        struct TVector3 BoneLocation[CurveHeaders[i].FrameCount] <optimize=false, comment="Position relative to the parent bone.">;
                                         break;
                                     case 2:
-                                        struct TVector3 BoneScale[CurveHeaders[i].FrameCount] <optimize=false>;
+                                        struct TVector3 BoneScale[CurveHeaders[i].FrameCount] <optimize=false, comment="Scale on X, Y and Z. 1 = normal size.">;
                                         break;
                                     default:
-                                        struct TVector3 BoneVector3[CurveHeaders[i].FrameCount] <optimize=false>;
+                                        struct TVector3 BoneVector3[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a vector with a curve number that bones do not use.">;
                                         break;
                                 }
                             }
@@ -180,10 +218,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TVector3 CameraLocation[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 CameraLocation[CurveHeaders[i].FrameCount] <optimize=false, comment="Camera position.">;
                                     break;
                                 default:
-                                    struct TVector3 CameraVector3[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 CameraVector3[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a vector with a curve number that cameras do not use.">;
                                     break;
                             }
                             break;
@@ -191,13 +229,13 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TVector3 DirectionalLightColor[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 DirectionalLightColor[CurveHeaders[i].FrameCount] <optimize=false, comment="Light colour R, G, B, 1 = full.">;
                                     break;
                                 case 2:
-                                    struct TVector3 DirectionalLightRotation[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 DirectionalLightRotation[CurveHeaders[i].FrameCount] <optimize=false, comment="Probably the light rotation; every file checked stores it as a quaternion instead.">;
                                     break;
                                 default:
-                                    struct TVector3 DirectionalLightVector3[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 DirectionalLightVector3[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a vector with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
@@ -205,13 +243,13 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TVector3 PointLightColor[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 PointLightColor[CurveHeaders[i].FrameCount] <optimize=false, comment="Light colour R, G, B, 1 = full.">;
                                     break;
                                 case 2:
-                                    struct TVector3 PointLightLocation[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 PointLightLocation[CurveHeaders[i].FrameCount] <optimize=false, comment="Light position.">;
                                     break;
                                 default:
-                                    struct TVector3 PointLightVector3[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 PointLightVector3[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a vector with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
@@ -219,15 +257,15 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TVector3 AmbientColor[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 AmbientColor[CurveHeaders[i].FrameCount] <optimize=false, comment="Ambient light colour R, G, B, 1 = full.">;
                                     break;
                                 default:
-                                    struct TVector3 AmbientVector3[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TVector3 AmbientVector3[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a vector with a curve number that the ambient light does not use.">;
                                     break;
                             }
                             break;
                         default:
-                            struct TVector3 Vector3Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                            struct TVector3 Vector3Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Vector values for this curve.">;
                             break;
                     }
                     break;
@@ -238,13 +276,13 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TKeyframeVector3 BoneLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 BoneLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Position keys, relative to the parent bone.">;
                                     break;
                                 case 2:
-                                    struct TKeyframeVector3 BoneScaleKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 BoneScaleKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Scale keys. 1 = normal size.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector3 BoneVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 BoneVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: vector keys with a curve number that bones do not use.">;
                                     break;
                             }
                             break;
@@ -252,10 +290,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TKeyframeVector3 CameraLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 CameraLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Camera position keys.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector3 CameraVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 CameraVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: vector keys with a curve number that cameras do not use.">;
                                     break;
                             }
                             break;
@@ -263,13 +301,13 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TKeyframeVector3 DirectionalLightColorKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 DirectionalLightColorKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Light colour keys R, G, B, 1 = full.">;
                                     break;
                                 case 2:
-                                    struct TKeyframeVector3 DirectionalLightRotationKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 DirectionalLightRotationKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Probably light rotation keys; every file checked stores this as a quaternion table instead.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector3 DirectionalLightVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 DirectionalLightVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: vector keys with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
@@ -277,29 +315,29 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    struct TKeyframeVector3 PointLightColorKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 PointLightColorKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Light colour keys R, G, B, 1 = full.">;
                                     break;
                                 case 2:
-                                    struct TKeyframeVector3 PointLightLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 PointLightLocationKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Light position keys.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector3 PointLightVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector3 PointLightVector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: vector keys with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
                         default:
-                            struct TKeyframeVector3 Vector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                            struct TKeyframeVector3 Vector3Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Vector keys for this curve.">;
                             break;
                     }
                     break;
                 case 0x07:
                     // nuccXfbinChunkAnm::KeyVector3Bezier: 40 bytes per key.
-                    struct TKeyframeVector3Bezier BezierKeys[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TKeyframeVector3Bezier BezierKeys[CurveHeaders[i].FrameCount] <optimize=false, comment="Keys joined by cubic Bezier curves. Not used by any file checked.">;
                     break;
                 case 0x09:
                     // EulerInterpolate constructor consumes a 64-byte base matrix.
-                    f32 BaseMatrix[16] <optimize=false>;
-                    struct TKeyframeEulerInterpolate EulerKeys[CurveHeaders[i].FrameCount] <optimize=false>;
+                    f32 BaseMatrix[16] <optimize=false, comment="Starting rotation as a 4x4 matrix; the keys below turn it further. Not used by any file checked.">;
+                    struct TKeyframeEulerInterpolate EulerKeys[CurveHeaders[i].FrameCount] <optimize=false, comment="Rotation steps multiplied one after another onto BaseMatrix. Not used by any file checked.">;
                     break;
                 case 0x0A:
                     switch (EntryFormat)
@@ -308,10 +346,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 1:
-                                    struct TKeyframeVector4 BoneRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 BoneRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Rotation keys as quaternions, relative to the parent bone.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector4 BoneVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 BoneVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: quaternion keys with a curve number that bones do not use.">;
                                     break;
                             }
                             break;
@@ -319,10 +357,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 1:
-                                    struct TKeyframeVector4 CameraRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 CameraRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Camera rotation keys as quaternions.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector4 CameraVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 CameraVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: quaternion keys with a curve number that cameras do not use.">;
                                     break;
                             }
                             break;
@@ -330,15 +368,15 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 2:
-                                    struct TKeyframeVector4 DirectionalLightRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 DirectionalLightRotationQuaternionKeyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Light rotation keys as quaternions; sets where the light shines.">;
                                     break;
                                 default:
-                                    struct TKeyframeVector4 DirectionalLightVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    struct TKeyframeVector4 DirectionalLightVector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: quaternion keys with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
                         default:
-                            struct TKeyframeVector4 Vector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false>;
+                            struct TKeyframeVector4 Vector4Keyframes[CurveHeaders[i].FrameCount] <optimize=false, comment="Quaternion keys for this curve.">;
                             break;
                     }
                     break;
@@ -351,10 +389,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 3:
-                                    f32 BoneOpacity[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 BoneOpacity[CurveHeaders[i].FrameCount] <optimize=false, comment="Opacity of what is attached to the bone: 0 = invisible, 1 = solid.">;
                                     break;
                                 default:
-                                    f32 BoneFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 BoneFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a number with a curve number that bones do not use.">;
                                     break;
                             }
                             break;
@@ -362,10 +400,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 2:
-                                    f32 CameraLens[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 CameraLens[CurveHeaders[i].FrameCount] <optimize=false, comment="Field of view in degrees; smaller = more zoomed in. The engine uses 45 when the curve is missing.">;
                                     break;
                                 default:
-                                    f32 CameraFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 CameraFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a number with a curve number that cameras do not use.">;
                                     break;
                             }
                             break;
@@ -373,73 +411,73 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 0:
-                                    f32 U0_LocX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U0_LocX[CurveHeaders[i].FrameCount] <optimize=false, comment="Horizontal scroll of the first texture UVs. 1 = one full texture width.">;
                                     break;
                                 case 1:
-                                    f32 V0_LocY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V0_LocY[CurveHeaders[i].FrameCount] <optimize=false, comment="Vertical scroll of the first texture UVs. 1 = one full texture height.">;
                                     break;
                                 case 2:
-                                    f32 U1_LocX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U1_LocX[CurveHeaders[i].FrameCount] <optimize=false, comment="Horizontal scroll of the second texture UVs. 1 = one full texture width.">;
                                     break;
                                 case 3:
-                                    f32 V1_LocY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V1_LocY[CurveHeaders[i].FrameCount] <optimize=false, comment="Vertical scroll of the second texture UVs. 1 = one full texture height.">;
                                     break;
                                 case 4:
-                                    f32 U2_LocX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U2_LocX[CurveHeaders[i].FrameCount] <optimize=false, comment="UV2[0] of the material: which row (V, 0 to 1) of the toon ramp texture most shaders use. Not a scroll, despite the name.">;
                                     break;
                                 case 5:
-                                    f32 V2_LocY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V2_LocY[CurveHeaders[i].FrameCount] <optimize=false, comment="UV2[1] of the material: not used by most shaders. The few that use it move a texture vertically.">;
                                     break;
                                 case 6:
-                                    f32 U3_LocX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U3_LocX[CurveHeaders[i].FrameCount] <optimize=false, comment="UV3[0] of the material: strength of the 1st screen overlay texture, 0 to 1 in most shaders. Not a scroll, despite the name.">;
                                     break;
                                 case 7:
-                                    f32 V3_LocY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V3_LocY[CurveHeaders[i].FrameCount] <optimize=false, comment="UV3[1] of the material: strength of the 2nd screen overlay texture, 0 to 1 in most shaders. Not a scroll, despite the name.">;
                                     break;
                                 case 8:
-                                    f32 U0_ScaleX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U0_ScaleX[CurveHeaders[i].FrameCount] <optimize=false, comment="Horizontal scale of the first texture UVs. 1 = unchanged.">;
                                     break;
                                 case 9:
-                                    f32 V0_ScaleY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V0_ScaleY[CurveHeaders[i].FrameCount] <optimize=false, comment="Vertical scale of the first texture UVs. 1 = unchanged.">;
                                     break;
                                 case 10:
-                                    f32 U1_ScaleX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U1_ScaleX[CurveHeaders[i].FrameCount] <optimize=false, comment="Horizontal scale of the second texture UVs. 1 = unchanged.">;
                                     break;
                                 case 11:
-                                    f32 V1_ScaleY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V1_ScaleY[CurveHeaders[i].FrameCount] <optimize=false, comment="Vertical scale of the second texture UVs. 1 = unchanged.">;
                                     break;
                                 case 12:
-                                    f32 BlendRate1[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 BlendRate1[CurveHeaders[i].FrameCount] <optimize=false, comment="First texture blend amount of the material, 0 to 1.">;
                                     break;
                                 case 13:
-                                    f32 BlendRate2[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 BlendRate2[CurveHeaders[i].FrameCount] <optimize=false, comment="Second texture blend amount of the material, 0 to 1.">;
                                     break;
                                 case 14:
-                                    f32 Falloff[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 Falloff[CurveHeaders[i].FrameCount] <optimize=false, comment="FallOff of the material: which row (V, 0 to 1) of the falloff ramp texture is used. Only read when the material has its FallOff flag (0x20).">;
                                     break;
                                 case 15:
-                                    f32 Glare[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 Glare[CurveHeaders[i].FrameCount] <optimize=false, comment="Glow strength of the material, 0 to 1.">;
                                     break;
                                 case 16:
-                                    f32 MaterialAlpha[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 MaterialAlpha[CurveHeaders[i].FrameCount] <optimize=false, comment="Alpha cut-off of the material, 0 to 255: pixels whose alpha is at or below this are not drawn. Not the opacity.">;
                                     break;
                                 case 17:
-                                    f32 OutlineID[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 OutlineID[CurveHeaders[i].FrameCount] <optimize=false, comment="Outline group number (0 to 6 seen). Loaded, but Storm 3, 4 and Connections never apply this curve.">;
                                     break;
                                 case 18:
-                                    f32 U2_ScaleX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U3_ScaleX[CurveHeaders[i].FrameCount] <optimize=false, comment="UV3[2] of the material: horizontal scroll speed of the 2nd screen overlay, in 0.1 textures per second. Only read by Connections.">;
                                     break;
                                 case 19:
-                                    f32 V2_ScaleY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V3_ScaleY[CurveHeaders[i].FrameCount] <optimize=false, comment="UV3[3] of the material: vertical scroll speed of the 2nd screen overlay, in 0.1 textures per second. Only read by Connections.">;
                                     break;
                                 case 20:
-                                    f32 U3_ScaleX[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 U2_ScaleX[CurveHeaders[i].FrameCount] <optimize=false, comment="UV2[2] of the material: horizontal scroll speed of the 1st screen overlay, in 0.1 textures per second. Only read by Connections.">;
                                     break;
                                 case 21:
-                                    f32 V3_ScaleY[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 V2_ScaleY[CurveHeaders[i].FrameCount] <optimize=false, comment="UV2[3] of the material: vertical scroll speed of the 1st screen overlay, in 0.1 textures per second. Only read by Connections.">;
                                     break;
                                 default:
-                                    f32 MaterialFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 MaterialFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Curve 22, Connections only: sets the extra material value enabled by material flag 0x80. 0 in every file checked.">;
                                     break;
                             }
                             break;
@@ -447,10 +485,10 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 1:
-                                    f32 DirectionalLightEnergy[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 DirectionalLightEnergy[CurveHeaders[i].FrameCount] <optimize=false, comment="Brightness of the light, 1 = normal.">;
                                     break;
                                 default:
-                                    f32 DirectionalLightFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 DirectionalLightFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a number with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
@@ -458,16 +496,16 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 1:
-                                    f32 PointLightEnergy[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 PointLightEnergy[CurveHeaders[i].FrameCount] <optimize=false, comment="Brightness of the light, 1 = normal. 0 = off.">;
                                     break;
                                 case 3:
-                                    f32 PointLightRadius[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 PointLightRadius[CurveHeaders[i].FrameCount] <optimize=false, comment="Distance where the light starts to fade (0 to 500 seen).">;
                                     break;
                                 case 4:
-                                    f32 PointLightCutoff[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 PointLightCutoff[CurveHeaders[i].FrameCount] <optimize=false, comment="Distance where the light has faded out (150 to 1000 seen).">;
                                     break;
                                 default:
-                                    f32 PointLightFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 PointLightFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a number with a curve number that this light does not use.">;
                                     break;
                             }
                             break;
@@ -475,39 +513,39 @@ typedef struct
                             switch (CurveHeaders[i].CurveIndex)
                             {
                                 case 1:
-                                    f32 AmbientEnergy[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 AmbientEnergy[CurveHeaders[i].FrameCount] <optimize=false, comment="Brightness of the ambient light, 1 = normal.">;
                                     break;
                                 default:
-                                    f32 AmbientFloat[CurveHeaders[i].FrameCount] <optimize=false>;
+                                    f32 AmbientFloat[CurveHeaders[i].FrameCount] <optimize=false, comment="Unknown: a number with a curve number that the ambient light does not use.">;
                                     break;
                             }
                             break;
                         case 0x09:
-                            f32 MorphValue[CurveHeaders[i].FrameCount] <optimize=false>;
+                            f32 MorphValue[CurveHeaders[i].FrameCount] <optimize=false, comment="Weight of one morph shape: 0 = off, 1 = full. The curve number is the shape number.">;
                             break;
                         default:
-                            f32 FloatCurve[CurveHeaders[i].FrameCount] <optimize=false>;
+                            f32 FloatCurve[CurveHeaders[i].FrameCount] <optimize=false, comment="Number values for this curve.">;
                             break;
                     }
                     break;
                 case 0x0C:
-                    struct TKeyframeFloat Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TKeyframeFloat Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Number keys, blended between their times.">;
                     break;
                 case 0x0D:
-                    struct TVector2 Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TVector2 Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Constant pair of numbers. Not used by any file checked.">;
                     break;
                 case 0x0E:
-                    struct TKeyframeVector2 Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TKeyframeVector2 Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Number pair keys. Not used by any file checked.">;
                     break;
                 case 0x0F:
-                    u16 Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    u16 Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Opacity per FrameSize: 0 = invisible, 32768 = 1.0 = solid. Blended.">;
                     if (CurveHeaders[i].FrameCount % 2)
                     {
                         FSkip(2);
                     }
                     break;
                 case 0x10:
-                    struct TVector3Short Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TVector3Short Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Scale per FrameSize, blended. 4096 = 1.0 = normal size.">;
                     if (CurveHeaders[i].FrameCount % 2)
                     {
                         FSkip(2);
@@ -515,36 +553,36 @@ typedef struct
                     break;
                 case 0x11:
                 case 0x1B:
-                    struct TQuatScaled Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TQuatScaled Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Rotation per FrameSize as a small quaternion. 16384 = 1.0.">;
                     break;
                 case 0x14:
-                    struct TRgb Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TRgb Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Light colour per FrameSize, 0 to 255 per channel. Blended.">;
                     FSkip(CurveHeaders[i].FrameCount % 4);
                     break;
                 case 0x17:
-                    struct TVector4 Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TVector4 Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Quaternion per FrameSize; each value is held, no blending. Not used by any file checked.">;
                     break;
                 case 0x19:
-                    struct TKeyframeVector3Short Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    struct TKeyframeVector3Short Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Vector keys in half precision. Not used by any file checked.">;
                     break;
                 case 0x1D:
-                    u16 Curve[CurveHeaders[i].FrameCount] <optimize=false>;
+                    u16 Curve[CurveHeaders[i].FrameCount] <optimize=false, comment="Opacity per FrameSize: 32768 = 1.0 = solid. Each value is held. Not used by any file checked.">;
                     if (CurveHeaders[i].FrameCount % 2)
                     {
                         FSkip(2);
                     }
                     break;
             }
-        } Curve <read=ReadTAnmCurvePayload(this.EntryFormatForRead, this.CurveIndexForRead, this.CurveFormatForRead)>;
+        } Curve <read=ReadTAnmCurvePayload(this.EntryFormatForRead, this.CurveIndexForRead, this.CurveFormatForRead), comment="Values of the CurveHeader with the same number.">;
     }
 } TEntry <optimize=false>;
 
 typedef struct
 {
-    s16 X;
-    s16 Y;
-    s16 Z;
-    s16 W;
+    s16 X <comment="16384 = 1.0">;
+    s16 Y <comment="16384 = 1.0">;
+    s16 Z <comment="16384 = 1.0">;
+    s16 W <comment="16384 = 1.0">;
 } TQuatScaled <read=ReadTQuatScaled>;
 
 string ReadTQuatScaled(TQuatScaled& value)
@@ -560,15 +598,15 @@ string ReadTQuatScaled(TQuatScaled& value)
 
 typedef struct
 {
-    s16 X;
-    s16 Y;
-    s16 Z;
+    s16 X <comment="4096 = 1.0">;
+    s16 Y <comment="4096 = 1.0">;
+    s16 Z <comment="4096 = 1.0">;
     
 } TVector3Short <read=ReadTVector3Short>;
 
 typedef struct
 {
-    s16 X;
+    s16 X <comment="4096 = 1.0">;
 } TVectorShort <read=ReadTVectorShort>;
 
 string ReadTVectorShort(TVectorShort& value)
@@ -591,50 +629,55 @@ string ReadTVector3Short(TVector3Short& value)
 typedef struct
 {
     // 100 = 1 frame
-    s32 Frame;
-    struct TVector3 Value;
+    s32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has -1, which only closes the list.">;
+    struct TVector3 Value <comment="Value at that time.">;
 } TKeyframeVector3 <read=ReadTKeyframeVector3>;
 
 typedef struct
 {
-    u32 Frame;
-    // The consumer calls nuccFloatCompressor::FLOAT16toFLOAT32 on each code.
-    // Preserve raw codes rather than assuming the other I16 curves' scaling.
-    u16 PackedX;
-    u16 PackedY;
-    u16 PackedZ;
-    u16 Padding;
+    u32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has 4294967295 (-1), which only closes the list.">;
+    // The consumer calls nuccFloatCompressor::FLOAT16toFLOAT32 0x710115667C on each code.
+    u16 PackedX <comment="X as a 16-bit half float.">;
+    u16 PackedY <comment="Y as a 16-bit half float.">;
+    u16 PackedZ <comment="Z as a 16-bit half float.">;
+    u16 Padding <comment="Not used.">;
 } TKeyframeVector3Short <read=ReadTKeyframeVector3Short>;
 
 typedef struct
 {
-    u32 Frame;
-    struct TVector2 Value;
+    u32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has 4294967295 (-1), which only closes the list.">;
+    struct TVector2 Value <comment="Value at that time.">;
 } TKeyframeVector2;
 
 typedef struct
 {
-    u32 Frame;
-    // Three groups of floats follow the time. Tangent/component roles have
-    // not been independently established; retain a neutral view of the values.
-    f32 BezierValues[9] <optimize=false>;
+    u32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has 4294967295 (-1), which only closes the list.">;
+    // NX nuccAnmKey_Vector3Bezier 0x71010D3ADC: cubic Bezier through Value, ControlPoint1,
+    // ControlPoint2 and the Value of the next key.
+    struct TVector3 Value <comment="Value at that time.">;
+    struct TVector3 ControlPoint1 <comment="First Bezier control point between this key and the next.">;
+    struct TVector3 ControlPoint2 <comment="Second Bezier control point between this key and the next.">;
 } TKeyframeVector3Bezier;
 
 typedef struct
 {
-    u32 Frame;
-    f32 InterpolationValues[4] <optimize=false>;
+    u32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has 4294967295 (-1), which only closes the list.">;
+    f32 InterpolationValues[4] <optimize=false, comment="Rotation step X, Y, Z, W applied until the next key. W is scaled by how far time is between the two keys.">;
 } TKeyframeEulerInterpolate;
 
 typedef struct
 {
-    s32 Frame;
-    struct TVector4 Value;
+    s32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has -1, which only closes the list.">;
+    struct TVector4 Value <comment="Rotation at that time as a quaternion X, Y, Z, W.">;
 } TKeyframeVector4 <read=ReadTKeyframeVector4>;
 
 string ReadTKeyframeVector3(TKeyframeVector3& value)
 {
     local string str;
+    if (value.Frame == -1)
+    {
+        return "end of the list";
+    }
     SPrintf(str, "%d ticks: %s",
         value.Frame,
         TVector3ToString(value.Value));
@@ -652,6 +695,10 @@ string ReadTKeyframeVector3Short(TKeyframeVector3Short& value)
 string ReadTKeyframeVector4(TKeyframeVector4& value)
 {
     local string str;
+    if (value.Frame == -1)
+    {
+        return "end of the list";
+    }
     SPrintf(str, "%d ticks: %s",
         value.Frame,
         TVector4ToString(value.Value));
@@ -660,13 +707,17 @@ string ReadTKeyframeVector4(TKeyframeVector4& value)
 
 typedef struct
 {
-    s32 Frame;
-    f32 Value;
+    s32 Frame <comment="Time in ticks: 100 = 1 frame at 30 fps. The last key has -1, which only closes the list.">;
+    f32 Value <comment="Value at that time.">;
 } TKeyframeFloat <read=ReadTKeyframeFloat>;
 
 string ReadTKeyframeFloat(TKeyframeFloat& value)
 {
     local string str;
+    if (value.Frame == -1)
+    {
+        return "end of the list";
+    }
     SPrintf(str, "%d ticks: %.6f",
         value.Frame,
         value.Value);
@@ -675,15 +726,22 @@ string ReadTKeyframeFloat(TKeyframeFloat& value)
 
 typedef struct
 {
-    u8 R;
-    u8 G;
-    u8 B;
+    u8 R <comment="Red, 0 to 255.">;
+    u8 G <comment="Green, 0 to 255.">;
+    u8 B <comment="Blue, 0 to 255.">;
 } TRgb <read=ReadTRgb>;
 
 string ReadTRgb(TRgb& value)
 {
     local string str;
     SPrintf(str, "[R: %d, G: %d, B: %d]", value.R, value.G, value.B);
+    return str;
+}
+
+string ReadTAnmTicks(u32& value)
+{
+    local string str;
+    SPrintf(str, "%u ticks = %.2f frames at 30 fps = %.3f s", value, value / 100.0, value / 3000.0);
     return str;
 }
 
@@ -697,6 +755,8 @@ string ReadTAnmEntryFormat(u16& value)
             return "Bone";
         case 0x02:
             return "Camera";
+        case 0x03:
+            return "Model";
         case 0x04:
             return "Material";
         case 0x05:
@@ -883,15 +943,15 @@ string ReadTAnmCurveName(u16 entryFormat, u16 curveIndex, u16 curveFormat)
             case 17:
                 return "OutlineID";
             case 18:
-                return "U2_ScaleX";
-            case 19:
-                return "V2_ScaleY";
-            case 20:
                 return "U3_ScaleX";
-            case 21:
+            case 19:
                 return "V3_ScaleY";
+            case 20:
+                return "U2_ScaleX";
+            case 21:
+                return "V2_ScaleY";
             case 22:
-                return "unknown";
+                return "ExtraMaterialValue";
         }
     }
     else if (entryFormat == 0x05)
@@ -947,6 +1007,12 @@ string ReadTAnmCurveName(u16 entryFormat, u16 curveIndex, u16 curveFormat)
 string ReadTClump(u32& value, TNuccAnm& NuccAnm)
 {
     local string str;
+    if (parentof(parentof(parentof(this))).Version < 0x68)
+    {
+        // Older files store a page-local chunk slot here.
+        str = ReadTChunkMap(Xfbin.ChunkTable.ChunkMaps[GetChunkMapIndex(value, parentof(parentof(parentof(parentof(this)))).pageStart)]);
+        return str;
+    }
     str = ReadTChunkReference(parentof(parentof(parentof(parentof(this)))).ChunkReferences[value]);
     return str;
 
@@ -970,16 +1036,22 @@ string ReadTAnmCoordParent(TAnmCoord& value, TNuccAnm& NuccAnm)
         if (CoordIndex < NuccAnm.OtherEntryCount)
         {
             local u32 OtherMappingIndex = NuccAnm.OtherEntryChunkIndices[CoordIndex];
-            str = ReadTChunkReference(parentof(parentof(parentof(parentof(parentof(this))))).ChunkReferences[OtherMappingIndex]);
+            str = ReadTChunkMap(Xfbin.ChunkTable.ChunkMaps[GetChunkMapIndex(OtherMappingIndex, parentof(parentof(parentof(parentof(parentof(this))))).pageStart)]);
             return str;
+        }
+
+        if (CoordIndex == 0xFFFF)
+        {
+            return "none";
         }
 
         SPrintf(str, "Other Coord[%d]", CoordIndex);
         return str;
     }
 
-    local u32 ClumpMappingIndex = NuccAnm.Clumps.Clump[ClumpIndex].ClumpIndex;
-    str = ReadTChunkReference(parentof(parentof(parentof(parentof(parentof(this))))).ChunkReferences[ClumpMappingIndex]);
+    // The parent is a bone of that clump, found the same way as the child.
+    local u32 ParentMappingIndex = NuccAnm.Clumps.Clump[ClumpIndex].BoneMaterialIndices.ClumpChild[CoordIndex].BoneMaterialIndex;
+    str = ReadTChunkReference(parentof(parentof(parentof(parentof(parentof(this))))).ChunkReferences[ParentMappingIndex]);
     return str;
 }
 
@@ -994,8 +1066,13 @@ string ReadTAnmCoord(TAnmCoord& value, TNuccAnm& NuccAnm)
         if (CoordIndex < NuccAnm.OtherEntryCount)
         {
             local u32 OtherMappingIndex = NuccAnm.OtherEntryChunkIndices[CoordIndex];
-            str = ReadTChunkReference(parentof(parentof(parentof(parentof(parentof(this))))).ChunkReferences[OtherMappingIndex]);
+            str = ReadTChunkMap(Xfbin.ChunkTable.ChunkMaps[GetChunkMapIndex(OtherMappingIndex, parentof(parentof(parentof(parentof(parentof(this))))).pageStart)]);
             return str;
+        }
+
+        if (CoordIndex == 0xFFFF)
+        {
+            return "none";
         }
 
         SPrintf(str, "Other Coord[%d]", CoordIndex);
@@ -1017,6 +1094,13 @@ string ReadTEntry(TEntry& Entry, TNuccAnm& NuccAnm)
 
     if (ClumpIndex == -1)
     {
+        if (CoordIndex < NuccAnm.OtherEntryCount)
+        {
+            local u32 OtherMappingIndex = NuccAnm.OtherEntryChunkIndices[CoordIndex];
+            str = ReadTChunkMap(Xfbin.ChunkTable.ChunkMaps[GetChunkMapIndex(OtherMappingIndex, parentof(parentof(parentof(parentof(this)))).pageStart)]);
+            return str;
+        }
+
         SPrintf(str, "%s Coord[%d]", ReadTAnmEntryFormat(Entry.EntryFormat), CoordIndex);
         return str;
     }

@@ -1,0 +1,138 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: battleParamOld.bt
+// Purpose: battleParam: battles in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3 and Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x130 (Storm3) or 0x128 (Revolution).
+#ifndef CC2_BATTLEPARAMOLD_BT
+#define CC2_BATTLEPARAMOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String BattleId;
+    TBin32String TitleMessageId;
+    int32 Param_08;
+    int32 Timer;
+    int32 GameOverState;
+    TBin32String StageId;
+    int32 Param_18;
+    int32 Param_1C;
+    int32 Unused_20 <comment="0 in every stock file.">;
+    int32 Param_24;
+    int32 Param_28;
+    TBin32String RewardItem[4] <optimize=false>;
+    int32 RewardItemCount[4];
+    TBin32String Condition[9] <optimize=false>;
+    int32 PlayerSettingId;
+    int32 Param_74;
+    int32 Unused_78[10] <comment="0 in every stock file.">;
+    int32 PlayerSupport1SettingId;
+    int32 Unused_A4[2] <comment="0 in every stock file.">;
+    int32 Param_AC;
+    int32 PlayerSupport2SettingId;
+    int32 Unused_B4[2] <comment="0 in every stock file.">;
+    int32 Param_BC;
+    int32 EnemySettingId;
+    int32 Param_C4;
+    int32 Unused_C8[2] <comment="0 in every stock file.">;
+    int32 Param_D0;
+    int32 Unused_D4[8] <comment="0 in every stock file.">;
+    int32 EnemySupport1SettingId;
+    int32 Unused_F8[2] <comment="0 in every stock file.">;
+    int32 Param_100;
+    int32 EnemySupport2SettingId;
+    int32 Unused_108[2] <comment="0 in every stock file.">;
+    int32 Param_110;
+    int32 Param_114;
+    int32 Param_118;
+    int32 Param_11C;
+    TBin32String WinQuote;
+    int32 Param_124;
+    int32 Param_128;
+    int32 Unused_12C <comment="0 in every stock file.">;
+} TBattleParamOldStorm3 <read=Read_TBattleParamOldStorm3, optimize=false>;
+
+string Read_TBattleParamOldStorm3(TBattleParamOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.BattleId), ReadBin32String(e.TitleMessageId));
+    return s;
+}
+
+typedef struct
+{
+    TBin32String BattleId;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    int32 Timer;
+    int32 GameOverState;
+    TBin32String StageId;
+    int32 Param_14;
+    int32 Param_18;
+    int32 Unused_1C[10] <comment="0 in every stock file.">;
+    TBin32String Condition[9] <optimize=false>;
+    int32 PlayerSettingId;
+    int32 Param_6C;
+    int32 Unused_70[10] <comment="0 in every stock file.">;
+    int32 PlayerSupport1SettingId;
+    int32 Unused_9C[2] <comment="0 in every stock file.">;
+    int32 Param_A4;
+    int32 PlayerSupport2SettingId;
+    int32 Unused_AC[2] <comment="0 in every stock file.">;
+    int32 Param_B4;
+    int32 EnemySettingId;
+    int32 Unused_BC[3] <comment="0 in every stock file.">;
+    int32 Param_C8;
+    int32 Unused_CC[8] <comment="0 in every stock file.">;
+    int32 EnemySupport1SettingId;
+    int32 Unused_F0[2] <comment="0 in every stock file.">;
+    int32 Param_F8;
+    int32 EnemySupport2SettingId;
+    int32 Unused_100[2] <comment="0 in every stock file.">;
+    int32 Param_108;
+    int32 Param_10C;
+    int32 Param_110;
+    int32 Param_114;
+    TBin32String WinQuote;
+    int32 Param_11C;
+    int32 Param_120;
+    int32 Unused_124 <comment="0 in every stock file.">;
+} TBattleParamOldRevolution <read=Read_TBattleParamOldRevolution, optimize=false>;
+
+string Read_TBattleParamOldRevolution(TBattleParamOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.BattleId), ReadBin32String(e.StageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (ReadUByte(PayloadStart + 4) == 0 && OldTableFits(PayloadStart, Size, 0x130, 0))
+        TBattleParamOldStorm3 Entries[Count] <optimize=false>;
+    else if (ReadUByte(PayloadStart + 4) != 0 && OldTableFits(PayloadStart, Size, 0x128, 0))
+        TBattleParamOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} battleParamOld <optimize=false>;
+
+#ifndef XFBIN
+battleParamOld BattleParamOldData;
+#endif
+
+#endif

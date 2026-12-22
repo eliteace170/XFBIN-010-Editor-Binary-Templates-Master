@@ -1,0 +1,23 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: binaryXml.bt
+// Purpose: XML stored in a binary chunk (select_stage, *.dyn and other .xml sources).
+//------------------------------------------------
+#ifndef CC2_BINARYXML_BT
+#define CC2_BINARYXML_BT
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    if (Size > 0)
+        char Text[Size];
+} binaryXml <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+binaryXml Data;
+#endif
+
+#endif // CC2_BINARYXML_BT

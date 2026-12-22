@@ -1,0 +1,55 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: anmofs.bt
+// Purpose: <characode>_anmofs.xfbin: moves the opponent during an animation. One chunk per animation and opponent.
+//------------------------------------------------
+#ifndef CC2_ANMOFS_BT
+#define CC2_ANMOFS_BT
+
+typedef enum <int32>
+{
+    ANMOFS_POSITION = 0,
+    ANMOFS_ROTATION = 1
+} TAnmOffsetType;
+
+typedef struct
+{
+    TAnmOffsetType Type;
+    int32 FirstFrame;
+    int32 LastFrame;
+    float Start[3];
+    float End[3];
+} TAnmOffsetRow <read=ReadAnmOffsetRow, optimize=false>;
+
+string ReadAnmOffsetRow(TAnmOffsetRow &e)
+{
+    local string s;
+    SPrintf(s, "%s, frames %d-%d", EnumToString(e.Type), e.FirstFrame, e.LastFrame);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    char AnimationName[64];
+    char Opponent[16] <comment="Characode the offset is used against.">;
+    int32 RowCount;
+    // Two stock chunks (1rovskl1_dmg1_2tkg, 3kbthold0_3han) store a count larger than their data.
+    local int64 Rows <hidden=true> = (PayloadEnd - FTell()) / 36;
+    if (RowCount < Rows) Rows = RowCount;
+    if (Rows > 0)
+        TAnmOffsetRow Row[Rows] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Unused[PayloadEnd - FTell()] <comment="Never read by the game.">;
+} anmofs <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+anmofs Data;
+#endif
+
+#endif // CC2_ANMOFS_BT

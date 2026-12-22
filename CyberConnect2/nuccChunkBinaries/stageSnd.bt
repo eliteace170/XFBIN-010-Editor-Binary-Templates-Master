@@ -1,0 +1,90 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: stageSnd.bt
+// Purpose: stage_<stage>_snd: looping background sounds of a stage, such as waterfalls
+//          (data/sound/sndStageSeData.xfbin).
+//------------------------------------------------
+// Seen in: Generations (0x2C-byte records), Storm 3 and Revolution (0x24-byte records).
+// Big-endian. Layout follows ccSndStageSe::SetupStageSe and ::Play (Storm 3).
+// Storm 4 kept the file name but no longer reads these chunks from it.
+#ifndef CC2_STAGESND_BT
+#define CC2_STAGESND_BT
+
+typedef enum <int32>
+{
+    StageSnd_Line = 0,
+    StageSnd_Point = 1,
+    StageSnd_Type2 = 2
+} TStageSndType;
+
+typedef struct
+{
+    float X;
+    float Y;
+    float Z;
+} TStageSndPosition <read=ReadStageSndPosition>;
+
+string ReadStageSndPosition(TStageSndPosition &p)
+{
+    local string s;
+    SPrintf(s, "%g, %g, %g", p.X, p.Y, p.Z);
+    return s;
+}
+
+// Record size when the chunk is a stage sound list, else 0. pos = the size word,
+// size = the bytes after it.
+int StageSndRecordSize(int64 pos, uint32 size)
+{
+    local int64 count;
+    if (size < 4) return 0;
+    count = ReadUByte(pos + 4) * (int64)16777216 + ReadUByte(pos + 5) * (int64)65536 + ReadUByte(pos + 6) * (int64)256 + ReadUByte(pos + 7);
+    if (size == 4 + count * 0x24) return 0x24;
+    if (size == 4 + count * 0x2C) return 0x2C;
+    return 0;
+}
+
+typedef struct (int recordSize)
+{
+    TStageSndType Type <comment="Line: heard along the line from Position to LineEnd. Point: heard from Position. Type2: seen once, for rain with no position; Storm 3 would treat it as a point.">;
+    uint32 SoundId <comment="Sound number passed to the sound player, not a name. Revolution: 4120 is the waterfall, 4167 is rain.">;
+    int32 Pitch <comment="In cents: 100 = one semitone. The game limits it to -2400..2400.">;
+    if (recordSize == 0x2C)
+    {
+        int32 Param_0C;
+        float Param_10 <comment="1 in the only known file. Probably volume.">;
+    }
+    TStageSndPosition Position;
+    TStageSndPosition LineEnd <comment="Only used by the Line type.">;
+} TStageSound <read=ReadStageSound, optimize=false>;
+
+string ReadStageSound(TStageSound &e)
+{
+    local string s;
+    if (e.Type == StageSnd_Line)
+        SPrintf(s, "sound %u, line (%s) to (%s)", e.SoundId, ReadStageSndPosition(e.Position), ReadStageSndPosition(e.LineEnd));
+    else if (e.Type == StageSnd_Point)
+        SPrintf(s, "sound %u, point (%s)", e.SoundId, ReadStageSndPosition(e.Position));
+    else
+        SPrintf(s, "sound %u, type %d", e.SoundId, e.Type);
+    return s;
+}
+
+typedef struct
+{
+    local int RecordSize <hidden=true> = StageSndRecordSize(FTell(), ReadUByte(FTell()) * 16777216 + ReadUByte(FTell() + 1) * 65536 + ReadUByte(FTell() + 2) * 256 + ReadUByte(FTell() + 3));
+    BigEndian();
+    uint32 Size <comment="Bytes after this size field.">;
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0 && RecordSize > 0)
+        TStageSound Sounds(RecordSize)[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar NotRead[PayloadEnd - FTell()];
+    LittleEndian();
+} stageSnd <optimize=false>;
+
+#ifndef XFBIN
+stageSnd StageSndData;
+#endif
+
+#endif

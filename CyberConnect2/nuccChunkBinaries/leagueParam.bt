@@ -1,0 +1,59 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: leagueParam.bt
+// Purpose: leagueParam: challenge leagues.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Connections. Version 1000. Record size 0xA8.
+#ifndef CC2_LEAGUEPARAM_BT
+#define CC2_LEAGUEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Rank;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    TBinString LeagueId;
+    TBinString NameMessageId;
+    TBinString BattleId[13] <optimize=false>;
+    int32 Param_80;
+    int32 Param_84;
+    int32 Unused_88[8] <comment="0 in every stock file.">;
+} TLeagueParam <read=Read_TLeagueParam, optimize=false>;
+
+string Read_TLeagueParam(TLeagueParam &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Rank, ReadBinString(e.LeagueId), ReadBinString(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TLeagueParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} leagueParam <optimize=false>;
+
+#ifndef XFBIN
+leagueParam LeagueParamData;
+#endif
+
+#endif

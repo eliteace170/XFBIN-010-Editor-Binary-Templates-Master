@@ -1,0 +1,102 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: mobPlacementParam.bt
+// Purpose: mobPlacementParam: character and object placement by area.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update). Version 1000. Record size 0x18.
+#ifndef CC2_MOBPLACEMENTPARAM_BT
+#define CC2_MOBPLACEMENTPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Id;
+    uint32 ProgressMask[12] <format=hex, comment="Bit mask of the story progress in which the entry is placed.">;
+    int32 Type;
+    TBinString LooksId;
+    TBinString Motion;
+    int32 NameCount;
+    int32 Unused_4C <comment="0 in every stock file.">;
+    int64 NameOffset <format=hex, comment="Relative to this field.">;
+    TBinString PlacementId;
+    float X;
+    float Y;
+    float Z;
+    float Angle;
+    float Radius;
+    int32 Param_74;
+    float X2;
+    float Y2;
+    float Z2;
+    float Param_84;
+    TBinString DropId;
+    int32 Param_90;
+    int32 Unused_94 <comment="0 in every stock file.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (NameOffset != 0 && NameCount > 0)
+    {
+        FSeek(startof(NameOffset) + NameOffset);
+        TBinString Name[NameCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TMobPlacementParam_mobplace <read=Read_TMobPlacementParam_mobplace, optimize=false>;
+
+string Read_TMobPlacementParam_mobplace(TMobPlacementParam_mobplace &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Id, ReadBinString(e.LooksId), ReadBinString(e.Motion));
+    return s;
+}
+
+typedef struct
+{
+    TBinString Area;
+    int32 EntryCount;
+    int32 Unused_0C <comment="0 in every stock file.">;
+    int64 EntriesOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (EntriesOffset != 0 && EntryCount > 0)
+    {
+        FSeek(startof(EntriesOffset) + EntriesOffset);
+        TMobPlacementParam_mobplace Entries[EntryCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TMobPlacementParam <read=Read_TMobPlacementParam, optimize=false>;
+
+string Read_TMobPlacementParam(TMobPlacementParam &e)
+{
+    local string s;
+    SPrintf(s, "%s", ReadBinString(e.Area));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TMobPlacementParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} mobPlacementParam <optimize=false>;
+
+#ifndef XFBIN
+mobPlacementParam MobPlacementParamData;
+#endif
+
+#endif

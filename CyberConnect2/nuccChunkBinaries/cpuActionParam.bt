@@ -3,12 +3,13 @@
 //
 //      File: cpuActionParam.bin
 //   Authors:
-//   Version: 3
+//   Version: 4
 //   Purpose: Parse named CPU action parameter records
 //  Category: Game
 // File Mask: cpuActionParam.bin
 //  ID Bytes:
-//   History: v3 - added runtime action-object and action-number context
+//   History: v4 - named every field and attribute
+//            v3 - added runtime action-object and action-number context
 //            v2 - documented header, entries, and relative string table
 //------------------------------------------------
 
@@ -46,36 +47,45 @@ string ReadCpuActionRelativeName(TCpuActionRelativeName &value)
     return value.ResolvedString;
 }
 
+typedef enum <int32>
+{
+    CPU_ATTR_NONE = 9999,
+    CPU_ATTR_DIRECT_ATTACK = 0,
+    CPU_ATTR_RANGED_OR_SKILL = 1,
+    CPU_ATTR_SPECIAL = 2,
+    CPU_ATTR_COUNTER = 3,
+    CPU_ATTR_HEALS_HEALTH = 4,
+    CPU_ATTR_HEALS_CHAKRA = 5,
+    CPU_ATTR_TRAP = 6,
+    CPU_ATTR_BREAKS_GUARD = 7,
+    CPU_ATTR_CANT_BE_GUARDED = 8,
+    CPU_ATTR_CANT_BE_DODGED = 9,
+    CPU_ATTR_WARPS_AROUND_ENEMY = 11,
+    CPU_ATTR_RANGE_FROM_ENEMY_PARTNER = 12,
+    CPU_ATTR_HITS_DOWNED = 17,
+    CPU_ATTR_DAMAGES_THROUGH_GUARD = 18,
+    CPU_ATTR_HIGHEST_HIT_PRIORITY = 19
+} TCpuActionAttribute;
+
 typedef struct
 {
     TCpuActionRelativeName Name;
 
-    // The loader resolves Name to a runtime action object. Its fields at
-    // +0x08 through +0x18 match the first five integers below. The Cheat
-    // Engine table tentatively labels the +0x14 field (UnknownValue3 here) as
-    // action-probability-weight-related; that meaning is not confirmed.
-    //
-    // UnknownValue0: 0-2; usually 1 or 2
-    // UnknownValue1: usually 0; otherwise multiples of 100 up to 1300
-    // UnknownValue2: 0-2500
-    // UnknownValue3: 150-8000; possible probability weight (runtime-table
-    //                author also marked this interpretation with '?')
-    // UnknownValue2 < UnknownValue3 in 534 of 536 newest-sample records.
-    // UnknownValue4: 0-4
-    // UnknownValue5: 0-2
-    int32 UnknownValue0;
-    int32 UnknownValue1;
-    int32 UnknownValue2;
-    int32 UnknownValue3;
-    int32 UnknownValue4;
-    int32 UnknownValue5;
+    // Observed ranges: Unused 0-2, MinDistance 0-1300, IdealDistance 0-2500,
+    // MaxDistance 150-8000, Priority 0-4, PriorityBonus 0-2.
+    int32 Unused <comment="Never read by the game.">;
+    int32 MinDistance;
+    int32 IdealDistance;
+    int32 MaxDistance;
+    int32 Priority;
+    int32 PriorityBonus;
 
     // These four fields form one packed, sentinel-terminated list. Observed
     // non-sentinel values are 0, 1, 3, 11, 12, 18, and 19, matching the
-    // ActionNumber domain targeted by cpu_script SetProb/AddProb. They are
-    // therefore probably action-number/category tags, not generic parameters.
+    // ActionNumber domain targeted by cpu_script SetProb/AddProb. They are the
+    // action's attributes; the CPU sees them as one bit mask.
     // 9999 means unused/end-of-list; all later elements are also 9999.
-    int32 ActionNumberTags[4];
+    TCpuActionAttribute Attribute[4];
 }
 TCpuActionEntry <read=ReadCpuActionEntry, optimize=false>;
 
@@ -83,12 +93,12 @@ string ReadCpuActionEntry(TCpuActionEntry &value)
 {
     local string description = "";
     SPrintf(description,
-        "%s [values %d/%d/%d, weight? %d, action tags %d/%d/%d/%d]",
+        "%s [distance %d/%d/%d, priority %d+%d, attributes %d/%d/%d/%d]",
         value.Name.ResolvedString,
-        value.UnknownValue0, value.UnknownValue1, value.UnknownValue2,
-        value.UnknownValue3,
-        value.ActionNumberTags[0], value.ActionNumberTags[1],
-        value.ActionNumberTags[2], value.ActionNumberTags[3]);
+        value.MinDistance, value.IdealDistance, value.MaxDistance,
+        value.Priority, value.PriorityBonus,
+        value.Attribute[0], value.Attribute[1],
+        value.Attribute[2], value.Attribute[3]);
     return description;
 }
 

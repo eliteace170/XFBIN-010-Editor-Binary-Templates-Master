@@ -1,0 +1,95 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: nickNameParamOld.bt
+// Purpose: nickNameParam: ninja titles in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3 and Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x38 (Storm3) or 0x4C (Revolution).
+#ifndef CC2_NICKNAMEPARAMOLD_BT
+#define CC2_NICKNAMEPARAMOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String NickNameId;
+    TBin32String NameMessageId;
+    int32 Param_08;
+    int32 Cost;
+    int32 UnlockCondition;
+    int32 Param_14;
+    int32 Unused_18 <comment="0 in every stock file.">;
+    int32 Param_1C;
+    int32 Param_20;
+    int32 Param_24;
+    int32 Param_28;
+    int32 Param_2C;
+    int32 Unused_30 <comment="0 in every stock file.">;
+    int32 Param_34;
+} TNickNameParamOldStorm3 <read=Read_TNickNameParamOldStorm3, optimize=false>;
+
+string Read_TNickNameParamOldStorm3(TNickNameParamOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.NickNameId), ReadBin32String(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    TBin32String NickNameId;
+    TBin32String NameMessageId;
+    int32 Param_08;
+    int32 Cost;
+    int32 UnlockCondition;
+    int32 Param_14;
+    int32 Unused_18 <comment="0 in every stock file.">;
+    int32 Param_1C;
+    int32 Param_20;
+    int32 Param_24;
+    int32 Param_28;
+    int32 Param_2C;
+    int32 Param_30;
+    int32 Param_34;
+    int32 Param_38;
+    int32 Unused_3C <comment="0 in every stock file.">;
+    int32 Param_40;
+    int32 Param_44;
+    int32 Unused_48 <comment="0 in every stock file.">;
+} TNickNameParamOldRevolution <read=Read_TNickNameParamOldRevolution, optimize=false>;
+
+string Read_TNickNameParamOldRevolution(TNickNameParamOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.NickNameId), ReadBin32String(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (ReadUByte(PayloadStart + 4) == 0 && OldTableFits(PayloadStart, Size, 0x38, 0))
+        TNickNameParamOldStorm3 Entries[Count] <optimize=false>;
+    else if (ReadUByte(PayloadStart + 4) != 0 && OldTableFits(PayloadStart, Size, 0x4C, 0))
+        TNickNameParamOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} nickNameParamOld <optimize=false>;
+
+#ifndef XFBIN
+nickNameParamOld NickNameParamOldData;
+#endif
+
+#endif

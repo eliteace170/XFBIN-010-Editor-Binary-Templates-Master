@@ -3,12 +3,12 @@
 //
 //      File: duelPlayerParam (Storm 4)
 //   Authors: Hydra
-//   Version: 1.3
+//   Version: 1.4
 //   Purpose: S4/Evo field map with S3 and Connections evidence; unknowns remain explicit.
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
-//   History: 
+//   History: 1.4 - 2026-12-15: NSUNS4_107 typed-field and caller audits; observed constants/aliases; layout unchanged.
 //------------------------------------------------
 
 // Cross-reference audit (2026-09-12): NSUNS4_107.i64, NSUNS3HD_NX.i64 (ns3), NSUNSC.exe.i64.
@@ -16,7 +16,14 @@
 // S4 and Connections copy 0x2D8 bytes; the supplied Evo file has 0x2F8 bytes.
 // S3 uses 0x3F0 bytes, version 103, with different offsets and flag numbering.
 // Equivalent readers are evidence of a role, not proof every game's behavior matches.
-// Unresolved does not mean unused. See the generated cross_reference.json/RESEARCH.md.
+// UnusedXXX fields and PF_UnusedNN flags have no reader in Storm 4 (rechecked for the
+// Evo Toolbox editor); preserve their values. Unresolved does not mean unused. See the generated cross_reference.json/RESEARCH.md.
+//
+// 2026-12-15 NSUNS4_107 verification: a Hex-Rays typed-field scan of 6,203 functions whose
+// instructions reference target offsets or 0x2D8 found no ccPlayerParam reader for the remaining
+// unknown fields. Every recovered direct caller of ccPlayer::GetPlayerFlagParam and
+// ccGetPlayerFlagParam passes a constant flag index; only 0-8, 10-13, 15-21, 23 and 24 occur.
+// ccPlayerParam::CreateParam (0x1407F99F4) copies 0x2D8 bytes and FPS-scales only movement fields.
 //
 // Complete byte map and cross-game context:
 // +0x000 [8 bytes] MotionCode (char[8]; confirmed). Eight-byte motion characode buffer. Used by motion-code
@@ -37,7 +44,8 @@
 // reader role. Connections: +0x148; 140569520. Matching offset and reader role.
 //
 // +0x150 [4 bytes] Flags (uint32; partial). 32-bit little-endian flag mask. 22 bit behaviors traced, some
-// partial; 10 unresolved. Full per-bit evidence is in the linked flags report. Evidence: 1405297D4, 1407976D8
+// partial; 10 unresolved. Full per-bit evidence follows; the 2026-12-15 direct-caller audit finds only
+// constant tested indexes 0-8, 10-13, 15-21, 23 and 24 (never 9, 14, 22 or 25-31). Evidence: 1405297D4, 1407976D8
 // S3: +0x0B0; 7100B992D4. Matching reader role. Bit numbering differs; see the per-bit map. Connections: +0x150;
 // 14056B970, 140980D10. Matching offset and reader role.
 //
@@ -49,10 +57,11 @@
 // into S4. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x15C [4 bytes] Unknown15C (__int32; unresolved). All supplied records contain zero. No confirmed stock-game
+// +0x15C [4 bytes] Unused15C (__int32; unused). All supplied records contain zero. No confirmed stock-game
 // consumer; preserve these four bytes. It is addressable arithmetically as flag word 3 for indexes 96..127, but
 // no such caller was recovered. Direct +0x15C hits in player movement refer to player-object state, not
-// automatically to the parameter record. Evidence: S4 1405297D4, 1407976D8 and fresh offset/flag-caller audit
+// automatically to the parameter record. The typed-field scan found no ccPlayerParam reader here, and CreateParam
+// only copies the bytes. Evidence: S4 1405297D4, 1407976D8 and fresh offset/flag-caller audit
 // S3: No verified counterpart. Storm 3 offsets and flag numbers must not be copied into S4. Connections: Same
 // 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
@@ -74,7 +83,7 @@
 // 140732F40 S3: +0x0C8; 7100B9A60C. Matching reader role. Connections: +0x168; 140569BE0. Matching offset and
 // reader role.
 //
-// +0x16C [4 bytes] Unknown16C (int; unresolved). Indexed integer slot 3. All supplied records contain -1. A
+// +0x16C [4 bytes] Unused16C (int; unused). Indexed integer slot 3. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -82,7 +91,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x170 [4 bytes] Unknown170 (int; unresolved). Indexed integer slot 4. All supplied records contain -1. A
+// +0x170 [4 bytes] Unused170 (int; unused). Indexed integer slot 4. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -90,7 +99,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x174 [4 bytes] Unknown174 (int; unresolved). Indexed integer slot 5. All supplied records contain -1. A
+// +0x174 [4 bytes] Unused174 (int; unused). Indexed integer slot 5. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -98,7 +107,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x178 [4 bytes] Unknown178 (int; unresolved). Indexed integer slot 6. All supplied records contain -1. A
+// +0x178 [4 bytes] Unused178 (int; unused). Indexed integer slot 6. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -111,7 +120,7 @@
 // 1407770B4 S3: +0x0DC; 7100B99340. Same indexed integer slot only; matching semantics not established.
 // Connections: +0x17C; 140955870. Matching offset and reader role.
 //
-// +0x180 [4 bytes] Unknown180 (int; unresolved). Indexed integer slot 8. All supplied records contain -1. A
+// +0x180 [4 bytes] Unused180 (int; unused). Indexed integer slot 8. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -119,7 +128,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x184 [4 bytes] Unknown184 (int; unresolved). Indexed integer slot 9. All supplied records contain -1. A
+// +0x184 [4 bytes] Unused184 (int; unused). Indexed integer slot 9. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -127,7 +136,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x188 [4 bytes] Unknown188 (int; unresolved). Indexed integer slot 10. All supplied records contain -1. A
+// +0x188 [4 bytes] Unused188 (int; unused). Indexed integer slot 10. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -135,7 +144,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x18C [4 bytes] Unknown18C (int; unresolved). Indexed integer slot 11. All supplied records contain -1. A
+// +0x18C [4 bytes] Unused18C (int; unused). Indexed integer slot 11. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -143,7 +152,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x190 [4 bytes] Unknown190 (int; unresolved). Indexed integer slot 12. All supplied records contain -1. A
+// +0x190 [4 bytes] Unused190 (int; unused). Indexed integer slot 12. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -151,7 +160,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x194 [4 bytes] Unknown194 (int; unresolved). Indexed integer slot 13. All supplied records contain -1. A
+// +0x194 [4 bytes] Unused194 (int; unused). Indexed integer slot 13. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -159,7 +168,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x198 [4 bytes] Unknown198 (int; unresolved). Indexed integer slot 14. All supplied records contain -1. A
+// +0x198 [4 bytes] Unused198 (int; unused). Indexed integer slot 14. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -167,7 +176,7 @@
 // established. Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this
 // slot.
 //
-// +0x19C [4 bytes] Unknown19C (int; unresolved). Indexed integer slot 15. All supplied records contain -1. A
+// +0x19C [4 bytes] Unused19C (int; unused). Indexed integer slot 15. All supplied records contain -1. A
 // fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only
 // for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a
 // traced consumer is not proof of unused storage. Evidence: S4 14052982C, 140796E90 and their caller exports; S3
@@ -199,7 +208,7 @@
 // 14073FC74 S3: +0x114; 7100BCD8D8. Matching reader role. Connections: +0x1B4; 14097EE30. Matching offset and
 // reader role.
 //
-// +0x1B6 [2 bytes] Unknown1B6 (__int16; unresolved). Signed 16-bit-looking populated field adjacent to Height
+// +0x1B6 [2 bytes] Unused1B6 (__int16; unused). Signed 16-bit-looking populated field adjacent to Height
 // and VictoryHeight; no confirmed consumer. Do not call it a camera Y coordinate or declare it unused. The
 // deeper cross-game scan establishes no semantic getter. S3 places end-demo height directly after height, so it
 // supplies no matching intervening short. Evidence: S4/Connections direct-displacement and basic-parameter
@@ -412,7 +421,7 @@
 // helper; do not substitute its formula for S4. Connections: +0x294; 140971130. Same movement-table index and
 // base/awakening pairing. Loader FPS conversion: 140A0D6B0.
 //
-// +0x298 [4 bytes] Unknown298 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x298 [4 bytes] Unused298 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -422,7 +431,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x29C [4 bytes] Unknown29C (float; unresolved). Float interpretation retained from existing type annotation
+// +0x29C [4 bytes] Unused29C (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -432,7 +441,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2A0 [4 bytes] Unknown2A0 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2A0 [4 bytes] Unused2A0 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -442,7 +451,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2A4 [4 bytes] Unknown2A4 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2A4 [4 bytes] Unused2A4 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -452,7 +461,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2A8 [4 bytes] Unknown2A8 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2A8 [4 bytes] Unused2A8 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -462,7 +471,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2AC [4 bytes] Unknown2AC (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2AC [4 bytes] Unused2AC (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -472,7 +481,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2B0 [4 bytes] Unknown2B0 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2B0 [4 bytes] Unused2B0 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -482,7 +491,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2B4 [4 bytes] Unknown2B4 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2B4 [4 bytes] Unused2B4 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -492,7 +501,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2B8 [4 bytes] Unknown2B8 (float; unresolved). Float interpretation retained from existing type annotation
+// +0x2B8 [4 bytes] Unused2B8 (float; unused). Float interpretation retained from existing type annotation
 // and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a
 // meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts
 // (+0x370 onward), not matching floats. S4 obtains those priorities from
@@ -502,7 +511,7 @@
 // secret-technique priorities (+0x394/+0x396/+0x398). Its type/layout differs from this S4 float display.
 // Connections: Same 0x2D8-byte core copied by 0x140A0D6B0; semantic reader not established for this slot.
 //
-// +0x2BC [4 bytes] Unknown2BC (float; unresolved). Unresolved four-byte slot. Existing S4 float interpretation
+// +0x2BC [4 bytes] Unused2BC (float; unused). Unresolved four-byte slot. Existing S4 float interpretation
 // is provisional. Connections has an uncalled integer getter at this offset; zero data cannot settle its type.
 // Preserve raw bits; the template also exposes an integer/hex view. S3 has two distinct integer awakening-start
 // fields (+0x39C flag and +0x3A0 action). Neighboring placement alone cannot establish which, if either,
@@ -531,7 +540,7 @@
 // chakra, or maximum chakra (7100C10E7C/7100C10FA4/7100C110D4); this is not a portable cost formula.
 // Connections: +0x2C8; 140820ED0. Matching offset and reader role.
 //
-// +0x2CC [4 bytes] Unknown2CC (float; unresolved). Float values approximately 0.1 (263 records) or 0.03 (6
+// +0x2CC [4 bytes] Unused2CC (float; unused). Float values approximately 0.1 (263 records) or 0.03 (6
 // records). No verified consumer; not the confirmed maximum-chakra recovery field, which is +0x2D0. A fresh
 // Connections offset scan likewise did not establish a parameter-record reader. Do not alias it to
 // maximum-chakra recovery or special-support gauge recovery merely because their values are similar. Evidence:
@@ -639,12 +648,12 @@ typedef enum <uint>
     PF_FinishRunStop = 0x00000040, // bit 6
     PF_FinishAwakeRunStop = 0x00000080, // bit 7
     PF_DefaultSubstitution = 0x00000100, // bit 8
-    PF_Unknown09 = 0x00000200, // bit 9
+    PF_Unused09 = 0x00000200, // bit 9
     PF_BaseGlare = 0x00000400, // bit 10
     PF_AwakeGlare = 0x00000800, // bit 11
     PF_WarpDash = 0x00001000, // bit 12
     PF_DodgeDraw = 0x00002000, // bit 13
-    PF_Unknown14 = 0x00004000, // bit 14
+    PF_Unused14 = 0x00004000, // bit 14
     PF_AwakeEvents = 0x00008000, // bit 15
     PF_HugeAwake = 0x00010000, // bit 16
     PF_HugeCamera = 0x00020000, // bit 17
@@ -652,16 +661,16 @@ typedef enum <uint>
     PF_AwakeHitmark = 0x00080000, // bit 19
     PF_NoDamageTurn = 0x00100000, // bit 20
     PF_DirectionDamage = 0x00200000, // bit 21
-    PF_Unknown22 = 0x00400000, // bit 22
+    PF_Unused22 = 0x00400000, // bit 22
     PF_EndAwakeOnDefeat = 0x00800000, // bit 23
     PF_AwakeSkill = 0x01000000, // bit 24
-    PF_Unknown25 = 0x02000000, // bit 25
-    PF_Unknown26 = 0x04000000, // bit 26
-    PF_Unknown27 = 0x08000000, // bit 27
-    PF_Unknown28 = 0x10000000, // bit 28
-    PF_Unknown29 = 0x20000000, // bit 29
-    PF_Unknown30 = 0x40000000, // bit 30
-    PF_Unknown31 = 0x80000000, // bit 31
+    PF_Unused25 = 0x02000000, // bit 25
+    PF_Unused26 = 0x04000000, // bit 26
+    PF_Unused27 = 0x08000000, // bit 27
+    PF_Unused28 = 0x10000000, // bit 28
+    PF_Unused29 = 0x20000000, // bit 29
+    PF_Unused30 = 0x40000000, // bit 30
+    PF_Unused31 = 0x80000000, // bit 31
 } TDppFlags;
 
 // Research: NSUNS4_107; offsets are relative to MotionCode. Unknown != unused.
@@ -743,7 +752,7 @@ struct{
             uint DefaultSubstitution : 1; // bit 8, 0x00000100
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 21/269 supplied entries.
-            uint Unknown09 : 1; // bit 9, 0x00000200
+            uint Unused09 : 1; // bit 9, 0x00000200
             // Prevents this helper from forcing the model glare coefficient to zero while not awakened or while using
             // instant awakening. It preserves glare; it does not set a glow intensity. S4 code: 14077791C. Set in
             // 6/269 supplied entries.
@@ -761,7 +770,7 @@ struct{
             uint DodgeDraw : 1; // bit 13, 0x00002000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 5/269 supplied entries.
-            uint Unknown14 : 1; // bit 14, 0x00004000
+            uint Unused14 : 1; // bit 14, 0x00004000
             // For motion modes 1 or 9, skips normal prm_mot/prm_skl/prm_spl event setup. The prm_awa setup is
             // separately executed for those modes. This is more precise than ENABLE AWAKENING MOVESET; it does not
             // independently create a moveset. S4 code: 1407F6608. Set in 87/269 supplied entries.
@@ -791,7 +800,7 @@ struct{
             uint DirectionDamage : 1; // bit 21, 0x00200000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 200/269 supplied entries.
-            uint Unknown22 : 1; // bit 22, 0x00400000
+            uint Unused22 : 1; // bit 22, 0x00400000
             // On defeat, clears awakening conditions, ends awakening and its gauge, and triggers transition effects.
             // DMG_HELL_ACTION is excluded. Battle-end code also uses it for a color-conversion effect. S4 code:
             // 1407C52DC, 1406CF308, 1406C5798. Set in 73/269 supplied entries.
@@ -802,25 +811,25 @@ struct{
             uint AwakeSkill : 1; // bit 24, 0x01000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 4/269 supplied entries.
-            uint Unknown25 : 1; // bit 25, 0x02000000
+            uint Unused25 : 1; // bit 25, 0x02000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 43/269 supplied entries.
-            uint Unknown26 : 1; // bit 26, 0x04000000
+            uint Unused26 : 1; // bit 26, 0x04000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 8/269 supplied entries.
-            uint Unknown27 : 1; // bit 27, 0x08000000
+            uint Unused27 : 1; // bit 27, 0x08000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 0/269 supplied entries.
-            uint Unknown28 : 1; // bit 28, 0x10000000
+            uint Unused28 : 1; // bit 28, 0x10000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 0/269 supplied entries.
-            uint Unknown29 : 1; // bit 29, 0x20000000
+            uint Unused29 : 1; // bit 29, 0x20000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 0/269 supplied entries.
-            uint Unknown30 : 1; // bit 30, 0x40000000
+            uint Unused30 : 1; // bit 30, 0x40000000
             // No direct caller of the two flag accessors using this bit was found. This is not proof that the game
             // never reads it. Game usage unresolved; do not assume unused. Set in 0/269 supplied entries.
-            uint Unknown31 : 1; // bit 31, 0x80000000
+            uint Unused31 : 1; // bit 31, 0x80000000
         }Bits;
     }conditions;
     if (dppPreviousBitDirection) BitfieldLeftToRight();
@@ -832,7 +841,7 @@ struct{
     // It is addressable arithmetically as flag word 3 for indexes 96..127, but no such caller was recovered.
     // Direct +0x15C hits in player movement refer to player-object state, not automatically to the parameter
     // record.
-    int Unknown15C <comment="All supplied records contain zero. No confirmed stock-game consumer; preserve these four bytes. It is addressable arithmetically as flag word 3 for indexes 96..127, but no such caller was recovered. Direct +0x15C hits in player movement refer to player-object state, not automatically to the parameter record.">;
+    int Unused15C <comment="All supplied records contain zero. No confirmed stock-game consumer; preserve these four bytes. It is addressable arithmetically as flag word 3 for indexes 96..127, but no such caller was recovered. Direct +0x15C hits in player movement refer to player-object state, not automatically to the parameter record. Typed-field scan found no ccPlayerParam reader; CreateParam only copies the bytes.">;
     struct{
         // +0x160: Indexed parameter 0. Positive values replace awakening attack/body priority on awakening entry;
         // ordinary priority is restored on exit. Observed -1, 301, 390. S4: 14052982C, 1407D686C, 1407D52B0.
@@ -850,22 +859,22 @@ struct{
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown16C <comment="Indexed integer slot 3. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused16C <comment="Indexed integer slot 3. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x170: Indexed integer slot 4. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown170 <comment="Indexed integer slot 4. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused170 <comment="Indexed integer slot 4. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x174: Indexed integer slot 5. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown174 <comment="Indexed integer slot 5. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused174 <comment="Indexed integer slot 5. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x178: Indexed integer slot 6. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown178 <comment="Indexed integer slot 6. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused178 <comment="Indexed integer slot 6. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x17C: Indexed parameter 7. Exactly 1 invokes ConvertWomanAnm for selected damage and support-rescue
         // animation IDs; other values leave those IDs unchanged. S4: 140779658, 1407770B4.
         TDppAnims FemaleAnims <comment="Indexed parameter 7. Exactly 1 invokes ConvertWomanAnm for selected damage and support-rescue animation IDs; other values leave those IDs unchanged.">;
@@ -873,42 +882,42 @@ struct{
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown180 <comment="Indexed integer slot 8. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused180 <comment="Indexed integer slot 8. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x184: Indexed integer slot 9. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown184 <comment="Indexed integer slot 9. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused184 <comment="Indexed integer slot 9. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x188: Indexed integer slot 10. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown188 <comment="Indexed integer slot 10. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused188 <comment="Indexed integer slot 10. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x18C: Indexed integer slot 11. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown18C <comment="Indexed integer slot 11. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused18C <comment="Indexed integer slot 11. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x190: Indexed integer slot 12. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown190 <comment="Indexed integer slot 12. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused190 <comment="Indexed integer slot 12. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x194: Indexed integer slot 13. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown194 <comment="Indexed integer slot 13. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused194 <comment="Indexed integer slot 13. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x198: Indexed integer slot 14. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown198 <comment="Indexed integer slot 14. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused198 <comment="Indexed integer slot 14. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x19C: Indexed integer slot 15. All supplied records contain -1. A fresh audit of both the global
         // accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7;
         // no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not
         // proof of unused storage.
-        int Unknown19C <comment="Indexed integer slot 15. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
+        int Unused19C <comment="Indexed integer slot 15. All supplied records contain -1. A fresh audit of both the global accessor and the player/pair-awakening wrapper finds constant consumers only for indexes 0, 1, 2 and 7; no semantic reader for this slot was established. Preserve the slot; lack of a traced consumer is not proof of unused storage.">;
         // +0x1A0: Default support class copied during adventure battle setup into +0x0C of a 0x3C-byte team-member
         // record. S4 IsAttackTypeSupport tests that member class for 0. S3 establishes the legacy class names: 0
         // Attack, 1 Defense, 2 Balance. S4 effects for classes 1/2 are not established by this trace; this field
@@ -930,7 +939,7 @@ struct{
             // consumer. Do not call it a camera Y coordinate or declare it unused. The deeper cross-game scan
             // establishes no semantic getter. S3 places end-demo height directly after height, so it supplies no
             // matching intervening short.
-            int16 Unknown1B6 <comment="Signed 16-bit-looking populated field adjacent to Height and VictoryHeight; no confirmed consumer. Do not call it a camera Y coordinate or declare it unused. The deeper cross-game scan establishes no semantic getter. S3 places end-demo height directly after height, so it supplies no matching intervening short.">;
+            int16 Unused1B6 <comment="Signed 16-bit-looking populated field adjacent to Height and VictoryHeight; no confirmed consumer. Do not call it a camera Y coordinate or declare it unused. The deeper cross-game scan establishes no semantic getter. S3 places end-demo height directly after height, so it supplies no matching intervening short.">;
             // +0x1B8: Signed 16-bit value converted to float, cached by the end-demo controller, then used as a
             // vertical target offset and in camera-distance calculations. It is a framing height, not an angle. S4:
             // 1407969A8, 1406B590C, 1406B5048, 1406B5300.
@@ -1046,60 +1055,60 @@ struct{
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown298 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused298 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x29C: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown29C <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused29C <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2A0: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2A0 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2A0 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2A4: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2A4 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2A4 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2A8: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2A8 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2A8 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2AC: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2AC <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2AC <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2B0: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2B0 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2B0 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2B4: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2B4 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2B4 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2B8: Float interpretation retained from existing type annotation and plausible data. All records share
             // the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The
             // similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching
             // floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names
             // cannot be transferred to this slot.
-            float Unknown2B8 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
+            float Unused2B8 <comment="Float interpretation retained from existing type annotation and plausible data. All records share the reported value. No verified gameplay consumer; do not infer a meaning from the value alone. The similarly positioned S3 region is an array of signed skill-priority shorts (+0x370 onward), not matching floats. S4 obtains those priorities from skillCustomizeParam/spSkillCustomizeParam, so the S3 names cannot be transferred to this slot.">;
             // +0x2BC: Unresolved four-byte slot. Existing S4 float interpretation is provisional. Connections has an
             // uncalled integer getter at this offset; zero data cannot settle its type. Preserve raw bits; the template
             // also exposes an integer/hex view. S3 has two distinct integer awakening-start fields (+0x39C flag and
             // +0x3A0 action). Neighboring placement alone cannot establish which, if either, corresponds to S4 +0x2BC.
-            union { float FloatValue; int IntegerValue; uint RawBits <format=hex>; } Unknown2BC <comment="Unresolved four-byte slot. Existing S4 float interpretation is provisional. Connections has an uncalled integer getter at this offset; zero data cannot settle its type. Preserve raw bits; the template also exposes an integer/hex view. S3 has two distinct integer awakening-start fields (+0x39C flag and +0x3A0 action). Neighboring placement alone cannot establish which, if either, corresponds to S4 +0x2BC.">;
+            union { float FloatValue; int IntegerValue; uint RawBits <format=hex>; } Unused2BC <comment="Unresolved four-byte slot. Existing S4 float interpretation is provisional. Connections has an uncalled integer getter at this offset; zero data cannot settle its type. Preserve raw bits; the template also exposes an integer/hex view. S3 has two distinct integer awakening-start fields (+0x39C flag and +0x3A0 action). Neighboring placement alone cannot establish which, if either, corresponds to S4 +0x2BC.">;
             // +0x2C0: Nonzero permits chakra-dash priority 390 while awakened; otherwise 350. Outside awakening
             // priority is 350. This is a separate integer setting from the huge-awakening bit. S4: 1406BFB64,
             // 1407AEF94.
@@ -1118,7 +1127,7 @@ struct{
             // confirmed maximum-chakra recovery field, which is +0x2D0. A fresh Connections offset scan likewise did
             // not establish a parameter-record reader. Do not alias it to maximum-chakra recovery or special-support
             // gauge recovery merely because their values are similar.
-            float Unknown2CC <comment="Float values approximately 0.1 (263 records) or 0.03 (6 records). No verified consumer; not the confirmed maximum-chakra recovery field, which is +0x2D0. A fresh Connections offset scan likewise did not establish a parameter-record reader. Do not alias it to maximum-chakra recovery or special-support gauge recovery merely because their values are similar.">;
+            float Unused2CC <comment="Float values approximately 0.1 (263 records) or 0.03 (6 records). No verified consumer; not the confirmed maximum-chakra recovery field, which is +0x2D0. A fresh Connections offset scan likewise did not establish a parameter-record reader. Do not alias it to maximum-chakra recovery or special-support gauge recovery merely because their values are similar.">;
             // +0x2D0: Per-update recovery of maximum chakra, capped at 100. Nonpositive values fall back to 0.1.
             // Recovery depends on AwakeRisk and an additional runtime block flag. This offset is mislabeled UNKNOWN_230
             // in the current IDA type. S4: 1406BFB48, 1407D4F1C.

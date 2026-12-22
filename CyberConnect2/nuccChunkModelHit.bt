@@ -3,54 +3,121 @@
 //
 //      File: nuccChunkModelHit.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.2
 //   Purpose: Parse nuccChunkModelHit data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Named the PolygonFlags bits; documented PolygonFlags2
+//   1.2 - Every field explained
 //------------------------------------------------
 
 #include "/../include.h"
 
+// PolygonFlags and PolygonFlags2 are the low and high half of one 64-bit
+// nuccModelHitAttributes mask. Names are from the developer function
+// ccMakeHitAttributeStr (Switch build of Storm 1), which only covers PolygonFlags:
+//   0x000F0F0F  flag bits, listed below
+//   0x00F0F0F0  surface code, compared as a whole
+//   0x1F000000  index 0-31, used by some stages to pick an event or breakable object
+//   0xE0000000  replaced on load by the slope: 0x20000000 floor, 0x40000000 wall,
+//               0x80000000 ceiling
+string ModelHitFlagNames(u32 &flags)
+{
+    local string s = "";
+    if (flags & 0x1) s += "PC ";
+    if (flags & 0x2) s += "PROJECTILE ";
+    if (flags & 0x4) s += "CAMERA ";
+    if (flags & 0x8) s += "TRANS_WALL_NOEFF ";
+    if (flags & 0x100) s += "RUN_UP ";
+    if (flags & 0x200) s += "PRE_WALL ";
+    if (flags & 0x400) s += "DEAD_END ";
+    if (flags & 0x800) s += "CAM_OVERVIEW ";
+    if (flags & 0x10000) s += "WALL ";
+    if (flags & 0x20000) s += "NO_BRIM ";
+    if (flags & 0x40000) s += "RAY_BLOCK ";
+    if (flags & 0x80000) s += "CAM_SLOPE ";
+    s += "| surface ";
+    switch (flags & 0xF0F0F0)
+    {
+        case 0xE000E0: s += "TRANSPARENT"; break;
+        case 0x0000E0: s += "NOTHING"; break;
+        case 0x003060: s += "SOIL1"; break;
+        case 0x90B0C0: s += "SAND1"; break;
+        case 0xE0E000: s += "WATER1"; break;
+        case 0xE0A000: s += "WATER2"; break;
+        case 0xE0E090: s += "WATER3"; break;
+        case 0x606060: s += "STONE1"; break;
+        case 0x80D0F0: s += "PLANK1"; break;
+        case 0x005000: s += "GRASS1"; break;
+        case 0x0060C0: s += "WOOD1"; break;
+        case 0x00D000: s += "FOLIAGE1"; break;
+        case 0x0010C0: s += "F_LEAVES1"; break;
+        case 0x202020: s += "SWAMP1"; break;
+        case 0xF0F0F0: s += "SNOW1"; break;
+        case 0xF0D0D0: s += "ICE1"; break;
+        case 0xE00080: s += "DAMAGE"; break;
+        case 0x8000E0: s += "RASHOUMON"; break;
+        default: s += "unnamed"; break;
+    }
+    if (flags & 0x1F000000)
+    {
+        local string index;
+        SPrintf(index, " | index %d", (flags >> 24) & 0x1F);
+        s += index;
+    }
+    return s;
+}
+
+string ReadModelHitMeshHeader(u32 triangles)
+{
+    local string s;
+    SPrintf(s, "%u triangle(s)", triangles);
+    return s;
+}
+
+// Loader: nuccChunkModelHit::Parse NX 0x71010E43DC / S4 0x140A74790. Each triangle goes to
+// nuccModelHitDataPolygon::SetData (NX 0x7101096DF4), which works out its bounds, normal and slope.
 typedef struct
 {
     struct Header
     {
-       u32 MeshCount;
-       u32 TotalTriangleCount <comment="Former FileSize. Used to allocate polygon records; not a byte size.">;
+       u32 MeshCount <comment="Number of meshes below. Each mesh has one set of collision flags.">;
+       u32 TotalTriangleCount <comment="Memory reserved for triangles. Must be at least the total of all TriangleCount values; a few stock files are higher. Former FileSize.">;
 
-    } HitHeader <bgcolor=0xc01b7b>;
+    } HitHeader <bgcolor=0xc01b7b, comment="Totals for the whole collision mesh.">;
     
     
-    local int i, j;
+    local int i <hidden=true>;
+    local int j <hidden=true>;
     for (i = 0; i < HitHeader.MeshCount; i++)
     {
         struct VertexSection
         {
             struct MeshHeader
             {
-                u32 TriangleCount <comment="Former MeshVertexSize. Each triangle consumes three XYZ float32 vertices (36 bytes).">;
-                u32 PolygonFlags <format=hex, comment="Passed to nuccModelHitDataPolygon::SetData; bit meanings unverified.">;
+                u32 TriangleCount <comment="Number of triangles in this mesh. Each one is three vertices (36 bytes). Former MeshVertexSize.">;
+                u32 PolygonFlags <format=hex, comment=ModelHitFlagNames>;
 
                 if ( parentof(parentof(parentof(this))).Version >= 0x7A )
                 {
-                    u32 PolygonFlags2 <format=hex, comment="Additional argument to SetData from version 0x7A.">;
-                    u32 Reserved0C;
+                    u32 PolygonFlags2 <format=hex, comment="Bits 32-63 of the same mask. No bit is assigned: 0 in every stock file, and Storm 4 and Connections never test one.">;
+                    u32 Reserved0C <format=hex, comment="Padding: loaded but never used. 0 in every stock file checked.">;
                 }
 
-            } meshHeader;
+            } meshHeader <read=ReadModelHitMeshHeader(this.TriangleCount), comment="Size and collision flags of this mesh.">;
 
             for (j = 0; j < meshHeader.TriangleCount * 0x3; j++)
             {
                 struct TNuccHitTriangleVertex
                 {
-                    f32 x;
-                    f32 y;
-                    f32 z;
-                } vertex <bgcolor=0xFFDF35>;
+                    f32 x <comment="Position in game units, in the space of the model it belongs to.">;
+                    f32 y <comment="Position on Y.">;
+                    f32 z <comment="Position on Z (up). The tilt of the triangle decides floor, wall or ceiling.">;
+                } vertex <bgcolor=0xFFDF35, comment="Triangle corner: every three in a row make one triangle. Corner order sets which way the surface faces.">;
             }
 
 
-        } Mesh <bgcolor=0xFFCF36>;
+        } Mesh <bgcolor=0xFFCF36, comment="Triangles that share one set of collision flags.">;
     
     }
                        

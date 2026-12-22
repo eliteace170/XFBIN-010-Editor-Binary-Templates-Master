@@ -14,67 +14,90 @@
 
 #include "/../include.h";
 
-// IDA context: NSUNS3HD_NX, nuccChunkAnmStrm_Parse @ 0x710002A784.
-// The 20-byte header and mapping tables mirror nuccChunkAnm. References inside
-// clumps use GetExtRefIndex; the two "other" tables use page-local GetIndex.
-// Names describe reconstructed wire roles, not original C++ member names.
+// Streamed animation (Storm 1 cutscenes, data/stream/*.strm.xfbin): this chunk is the header, the
+// frames follow as one nuccChunkAnmStrmFrame chunk each and are read while the scene plays.
+// NX Storm 3 collection, nuccChunkAnmStrm_Parse 0x710002A784. The first part mirrors nuccChunkAnm.
+// ClumpIndex, BoneMaterialIndices and ModelIndices are ChunkReferences numbers (GetExtRefIndex);
+// the two "other" tables are page-local chunk slots (GetIndex).
 typedef struct
 {
-    u32 Offset;
-    u32 Frame;
+    u32 Offset <comment="Bytes from the first nuccChunkAnmStrmFrame chunk header to the header of this frame's chunk.">;
+    u32 Frame <comment="Time of this frame in ticks: 100 = 1 frame at 30 fps.">;
 } TStrmFrameInfo <read=ReadTStrmFrameInfo>;
 
+typedef struct
+{
+    u8 RenderLayer <comment="Render layer of the mesh, normally equal to RenderLayer in its nuccChunkModel.">;
+    u8 Unused01 <comment="Not used, always 0.">;
+    u8 LightModeID <comment="Light mode of the mesh, normally equal to LightModeID in its nuccChunkModel.">;
+    u8 Unused03 <comment="Not used, always 0.">;
+} TStrmModelLayer <read=ReadTStrmModelLayer>;
+
+string ReadTStrmModelLayer(TStrmModelLayer& value)
+{
+    local string str;
+    SPrintf(str, "layer %d, light mode %d", value.RenderLayer, value.LightModeID);
+    return str;
+}
+
+string ReadTStrmClump(u32& value)
+{
+    // Clump, Clumps, NuccAnmStrm, Chunk: the fourth parent is the page.
+    return ReadTChunkReference(parentof(parentof(parentof(parentof(this)))).ChunkReferences[value]);
+}
+
 typedef struct {
-    local u16 chunkVersion = parentof(this).Version;
-    u32 AnmLength; // Animation time units; nuccAnmTimePerSec = 3000 in this build.
-    u32 FrameSize; // Time step between stream frames, not a byte size.
+    local u16 chunkVersion <hidden=true> = parentof(this).Version;
+    u32 AnmLength <read=ReadTAnmTicks, comment="Duration in ticks: 3000 = 1 second, 100 = 1 frame at 30 fps.">;
+    u32 FrameSize <read=ReadTAnmTicks, comment="Ticks between two frames. 100 (30 frames per second) in every file checked.">;
     
-    u16 EntryCount; // Number of 8-byte seek-table entries at the end of this chunk.
-    u16 Looped;
+    u16 EntryCount <comment="Number of frames, and of nuccChunkAnmStrmFrame chunks: AnmLength / FrameSize.">;
+    u16 Looped <comment="Not used: the engine reads it with the header but never tests it. 0 in every file checked.">;
     
-    u16 ClumpCount;
-    u16 OtherEntryCount;
+    u16 ClumpCount <comment="Number of models (clumps) that the scene animates.">;
+    u16 OtherEntryCount <comment="Number of objects that are not part of a clump: camera, lights, layer set.">;
     
 
-    u16 OtherIndexCount;
-    u16 CoordCount;
+    u16 OtherIndexCount <comment="Number of extra chunks listed after those. 0 in every file checked.">;
+    u16 CoordCount <comment="Number of parent links in CoordParents.">;
 
-    local int i;
+    local int i <hidden=true>;
 
-    local int FrameCount = EntryCount; // Parser reads 8 * EntryCount bytes.
+    local int FrameCount <hidden=true> = EntryCount; // Parser reads 8 * EntryCount bytes.
     struct{
     for (i = 0; i < ClumpCount; i++)
         {
             struct
             {   
-                u32 ClumpIndex;
-                u16 BoneMaterialCount;
-                u16 ModelCount;
-                u32 BoneMaterialIndices[BoneMaterialCount];
-                u32 ModelIndices[ModelCount];
+                u32 ClumpIndex <comment="The model to animate: number in this page's ChunkReferences.">;
+                u16 BoneMaterialCount <comment="Number of bones and materials of this model listed below.">;
+                u16 ModelCount <comment="Number of meshes of this model listed below.">;
+                u32 BoneMaterialIndices[BoneMaterialCount] <comment="Bones and materials, as numbers in this page's ChunkReferences. Frame entries and parent links use the position in this list.">;
+                u32 ModelIndices[ModelCount] <comment="Meshes and billboards, as numbers in this page's ChunkReferences.">;
                 if (chunkVersion >= 0x75)
                 {
-                    u32 ModelReserved[ModelCount]; // Read and discarded from v0x75 onward.
+                    // Same bytes as RenderLayer / LightModeID of the nuccChunkModel; Parse reads and drops them.
+                    struct TStrmModelLayer ModelLayers[ModelCount] <comment="Copy of the layer settings of each mesh in ModelIndices. Not used by the Storm 3 collection build.">;
                 }
     
-            } Clump;
+            } Clump <read=ReadTStrmClump(this.ClumpIndex), comment="One model and the bones, materials and meshes that the scene uses from it.">;
         }
-    }Clumps;
+    }Clumps <comment="Models of the scene. The ClumpIndex of frame entries and parent links is a position in this list, from 0.">;
 
-    u32 OtherEntryChunkIndices[OtherEntryCount];
-    u32 OtherChunkIndices[OtherIndexCount];
+    u32 OtherEntryChunkIndices[OtherEntryCount] <comment="Cameras, lights and layer set as page-local chunk slots. ClumpIndex -1 with CoordIndex n means item n here.">;
+    u32 OtherChunkIndices[OtherIndexCount] <comment="Extra chunks to load, as page-local chunk slots. Empty in every file checked.">;
 
 // This is bones parents: first u32 is parent, second u32 is child (or current bone)
-    struct TCoordParent CoordParents[CoordCount];
+    struct TCoordParent CoordParents[CoordCount] <comment="Bone parent links: the Child bone is attached to the Parent bone.">;
 
 
     struct{
 
         for (i = 0; i < FrameCount; i++)
             {
-                struct TStrmFrameInfo FrameInfo;
+                struct TStrmFrameInfo FrameInfo <comment="Where one frame is and when it plays.">;
             }
-    }Frames;
+    }Frames <comment="Table of all frames, used to find a frame chunk.">;
     
     
 
@@ -83,6 +106,6 @@ typedef struct {
 string ReadTStrmFrameInfo(TStrmFrameInfo& value)
 {
     local string str;
-    SPrintf(str, "Frame %d @ 0x%X", value.Frame, value.Offset);
+    SPrintf(str, "frame %u (%u ticks) at +0x%X", value.Frame / 100, value.Frame, value.Offset);
     return str;
 }

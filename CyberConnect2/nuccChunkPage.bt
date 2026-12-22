@@ -3,17 +3,26 @@
 //
 //      File: nuccChunkPage.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkPage data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Field comments; both values are entry counts, never byte sizes
 //------------------------------------------------
 
 #include "/../include.h"
 
 typedef struct
 {
-    // NX nuccChunkPage::Parse 0x71010E549C -> ChangePage, not byte counts.
-    u32 PageSize <comment="Number of chunk-map index entries consumed by this page; advances the next page's index base.">;
-    u32 ReferenceSize <comment="Number of external-reference table entries consumed by this page.">;
-} TNuccPage;
+    // NX nuccChunkPage::Parse 0x71010E549C / S4 0x140A80A40 -> ChangePage, not byte counts.
+    // Containers with FileId 0x61 or lower store PageSize only (no such file has been seen).
+    u32 PageSize <comment="Count, not bytes: how many ChunkMapIndices entries belong to the page that ends here. The next page starts that many entries later.">;
+    u32 ReferenceSize <comment="Count, not bytes: how many ChunkReferences entries belong to the page that ends here (used by animations). 0 = none.">;
+} TNuccPage <read=ReadTNuccPage>;
+
+string ReadTNuccPage( struct TNuccPage& value )
+{
+    local string str = "";
+    SPrintf( str, "end of page: %u index entries, %u references", value.PageSize, value.ReferenceSize );
+    return str;
+}

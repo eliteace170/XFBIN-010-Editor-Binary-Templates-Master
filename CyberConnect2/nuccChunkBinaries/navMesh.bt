@@ -1,0 +1,182 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: navMesh.bt
+// Purpose: navMesh: Recast/Detour navigation mesh (nav_mesh_*).
+//------------------------------------------------
+// Seen in: Storm 4. Standard Detour data (version 7): file version 1 holds only the mesh
+// tiles, version 2 adds a tile cache whose layers are stored uncompressed.
+#ifndef CC2_NAVMESH_BT
+#define CC2_NAVMESH_BT
+
+typedef struct { float X; float Y; float Z; } TDtVector <read=ReadDtVector>;
+string ReadDtVector(TDtVector &p)
+{
+    local string s;
+    SPrintf(s, "%g, %g, %g", p.X, p.Y, p.Z);
+    return s;
+}
+
+typedef struct
+{
+    uint32 FirstLink <format=hex>;
+    uint16 Vertex[6];
+    uint16 Neighbor[6];
+    uint16 Flags <format=hex>;
+    ubyte VertexCount;
+    ubyte AreaAndType <format=hex>;
+} TDtPoly;
+
+typedef struct
+{
+    uint32 PolyRef;
+    uint32 Next <format=hex>;
+    ubyte Edge;
+    ubyte Side;
+    ubyte BMin;
+    ubyte BMax;
+} TDtLink;
+
+typedef struct
+{
+    uint32 VertexBase;
+    uint32 TriangleBase;
+    ubyte VertexCount;
+    ubyte TriangleCount;
+    uint16 Padding;
+} TDtDetail;
+
+typedef struct { ubyte Vertex[3]; ubyte Flags; } TDtDetailTriangle;
+typedef struct { uint16 BMin[3]; uint16 BMax[3]; int32 Index; } TDtBvNode;
+
+typedef struct
+{
+    TDtVector Start;
+    TDtVector End;
+    float Radius;
+    uint16 Poly;
+    ubyte Flags;
+    ubyte Side;
+    uint32 UserId;
+} TDtOffMesh;
+
+typedef struct
+{
+    uint32 TileRef;
+    uint32 DataSize;
+    local int64 DataEnd <hidden=true> = FTell() + DataSize;
+    char Magic[4] <comment="VAND = DNAV">;
+    int32 Version;
+    int32 X;
+    int32 Y;
+    int32 Layer;
+    uint32 UserId;
+    int32 PolyCount;
+    int32 VertexCount;
+    int32 MaxLinkCount;
+    int32 DetailMeshCount;
+    int32 DetailVertexCount;
+    int32 DetailTriangleCount;
+    int32 BvNodeCount;
+    int32 OffMeshCount;
+    int32 OffMeshBase;
+    float WalkableHeight;
+    float WalkableRadius;
+    float WalkableClimb;
+    TDtVector BoundsMin;
+    TDtVector BoundsMax;
+    float BvQuantFactor;
+    if (VertexCount > 0) TDtVector Vertices[VertexCount];
+    if (PolyCount > 0) TDtPoly Polys[PolyCount];
+    if (MaxLinkCount > 0) TDtLink Links[MaxLinkCount];
+    if (DetailMeshCount > 0) TDtDetail DetailMeshes[DetailMeshCount];
+    if (DetailVertexCount > 0) TDtVector DetailVertices[DetailVertexCount];
+    if (DetailTriangleCount > 0) TDtDetailTriangle DetailTriangles[DetailTriangleCount];
+    if (BvNodeCount > 0) TDtBvNode BvTree[BvNodeCount];
+    if (OffMeshCount > 0) TDtOffMesh OffMesh[OffMeshCount];
+    if (FTell() < DataEnd) uchar TileNotRead[DataEnd - FTell()];
+    FSeek(DataEnd);
+} TDtTile <read=ReadDtTile, optimize=false>;
+string ReadDtTile(TDtTile &t)
+{
+    local string s;
+    SPrintf(s, "tile %d,%d layer %d: %d polygons", t.X, t.Y, t.Layer, t.PolyCount);
+    return s;
+}
+
+typedef struct
+{
+    uint32 TileRef;
+    uint32 DataSize;
+    local int64 DataEnd <hidden=true> = FTell() + DataSize;
+    char Magic[4] <comment="RLTD = DTLR">;
+    int32 Version;
+    int32 X;
+    int32 Y;
+    int32 Layer;
+    TDtVector BoundsMin;
+    TDtVector BoundsMax;
+    uint16 HeightMin;
+    uint16 HeightMax;
+    ubyte Width;
+    ubyte Height;
+    ubyte MinX;
+    ubyte MaxX;
+    ubyte MinY;
+    ubyte MaxY;
+    uint16 Padding;
+    if (Width * Height > 0 && DataEnd - FTell() >= 3 * Width * Height)
+    {
+        ubyte Heights[Width * Height];
+        ubyte Areas[Width * Height];
+        ubyte Connections[Width * Height];
+    }
+    if (FTell() < DataEnd) uchar LayerNotRead[DataEnd - FTell()];
+    FSeek(DataEnd);
+} TDtCacheTile <read=ReadDtCacheTile, optimize=false>;
+string ReadDtCacheTile(TDtCacheTile &t)
+{
+    local string s;
+    SPrintf(s, "tile %d,%d layer %d", t.X, t.Y, t.Layer);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    int32 FileVersion;
+    int32 Param_04;
+    int32 TileCount;
+    TDtVector Origin;
+    float TileWidth;
+    float TileHeight;
+    int32 MaxTiles;
+    int32 MaxPolys;
+    if (TileCount > 0) TDtTile Tiles[TileCount] <optimize=false>;
+    if (FileVersion >= 2 && FTell() + 56 <= End)
+    {
+        int32 CacheTileCount;
+        TDtVector CacheOrigin;
+        float CellSize;
+        float CellHeight;
+        int32 CacheWidth;
+        int32 CacheHeight;
+        float WalkableHeight;
+        float WalkableRadius;
+        float WalkableClimb;
+        float MaxSimplificationError;
+        int32 MaxCacheTiles;
+        int32 MaxObstacles;
+        if (CacheTileCount > 0) TDtCacheTile CacheTiles[CacheTileCount] <optimize=false>;
+    }
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} navMesh <optimize=false>;
+
+#ifndef XFBIN
+navMesh NavMeshData;
+#endif
+
+#endif

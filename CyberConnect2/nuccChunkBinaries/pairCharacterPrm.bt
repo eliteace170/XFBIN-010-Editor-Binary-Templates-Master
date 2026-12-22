@@ -1,0 +1,29 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: pairCharacterPrm.bt
+// Purpose: pairCharacterPrm: two characters used as one (2knn3ngt1prm).
+//------------------------------------------------
+// A single 64-byte record in Connections.
+#ifndef CC2_PAIRCHARACTERPRM_BT
+#define CC2_PAIRCHARACTERPRM_BT
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    char Name[32];
+    int32 Param_20;
+    int32 Unused_24;
+    char Characode1[8];
+    char Characode2[16];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} pairCharacterPrm <optimize=false>;
+
+#ifndef XFBIN
+pairCharacterPrm PairCharacterPrmData;
+#endif
+
+#endif

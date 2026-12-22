@@ -1,0 +1,59 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: ptParam.bt
+// Purpose: ptParam: scene scripts (32-bit pointers).
+//------------------------------------------------
+// Seen in: Storm 4. Version 1000.
+#ifndef CC2_PTPARAM_BT
+#define CC2_PTPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String LoadScript;
+    TBin32String Script;
+    int32 Param[5];
+} TPtScript <read=ReadPtScript, optimize=false>;
+
+string ReadPtScript(TPtScript &e) { return ReadBin32String(e.Script); }
+
+typedef struct
+{
+    TBin32String SceneId;
+    int32 ScriptCount;
+    int32 ScriptsOffset <format=hex, comment="Relative to this field.">;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (ScriptsOffset != 0 && ScriptCount > 0)
+    {
+        FSeek(startof(ScriptsOffset) + ScriptsOffset);
+        TPtScript Scripts[ScriptCount] <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TPtScene <read=ReadPtScene, optimize=false>;
+
+string ReadPtScene(TPtScene &e) { return ReadBin32String(e.SceneId); }
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian(); // Storm 3 is big-endian
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0) TPtScene Entries[Count] <optimize=false>;
+    FSeek(End);
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} ptParam <optimize=false>;
+
+#ifndef XFBIN
+ptParam PtParamData;
+#endif
+
+#endif

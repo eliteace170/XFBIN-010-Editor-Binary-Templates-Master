@@ -1,0 +1,60 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: mobLooksInfoOld.bt
+// Purpose: mobLooksInfo: character looks in adventure mode in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x2C (Storm3).
+#ifndef CC2_MOBLOOKSINFOOLD_BT
+#define CC2_MOBLOOKSINFOOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String Name;
+    TBin32String Code;
+    int32 Param_08;
+    int32 Param_0C;
+    TBin32String ModelFile;
+    TBin32String File2;
+    TBin32String File3;
+    TBin32String File4;
+    TBin32String File5;
+    TBin32String LooksId;
+    int32 Param_28;
+} TMobLooksInfoOldStorm3 <read=Read_TMobLooksInfoOldStorm3, optimize=false>;
+
+string Read_TMobLooksInfoOldStorm3(TMobLooksInfoOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.Name), ReadBin32String(e.Code));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (OldTableFits(PayloadStart, Size, 0x2C, 0))
+        TMobLooksInfoOldStorm3 Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} mobLooksInfoOld <optimize=false>;
+
+#ifndef XFBIN
+mobLooksInfoOld MobLooksInfoOldData;
+#endif
+
+#endif

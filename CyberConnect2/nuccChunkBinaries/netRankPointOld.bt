@@ -1,0 +1,56 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: netRankPointOld.bt
+// Purpose: netRankPoint: online rank points in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x1C (Revolution).
+#ifndef CC2_NETRANKPOINTOLD_BT
+#define CC2_NETRANKPOINTOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 RankDifference;
+    float Param_04;
+    float Param_08;
+    float Param_0C;
+    float Param_10;
+    float Param_14;
+    float Param_18;
+} TNetRankPointOldRevolution <read=Read_TNetRankPointOldRevolution, optimize=false>;
+
+string Read_TNetRankPointOldRevolution(TNetRankPointOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%d  %g  %g", e.RankDifference, e.Param_04, e.Param_08);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (OldTableFits(PayloadStart, Size, 0x1C, -1))
+        TNetRankPointOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} netRankPointOld <optimize=false>;
+
+#ifndef XFBIN
+netRankPointOld NetRankPointOldData;
+#endif
+
+#endif

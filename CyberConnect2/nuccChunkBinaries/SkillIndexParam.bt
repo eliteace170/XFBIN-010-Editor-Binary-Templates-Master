@@ -27,6 +27,6 @@ struct{
     int CharaCodeIndex;
     int Skill1Index;
     int Skill2Index;
-}skill[Count] <optimize = false, read = Str("%d, %d, %d", CharaCodeIndex, index2, index3)>;
+}skill[Count] <optimize = false, read = Str("%d, %d, %d", CharaCodeIndex, Skill1Index, Skill2Index)>;
 }
 SkillIndexParam <optimize = false>;

@@ -3,7 +3,7 @@
 //
 //      File: nuccChunkModel.bt
 //   Authors: SutandoTsukai181, TheLeonX, Hydra
-//   Version: 1.4
+//   Version: 1.5
 //   Purpose: Parse nuccChunkModel and its embedded Bandai Namco/CC2 NUD data
 //  Category:
 // File Mask:
@@ -14,13 +14,17 @@
 //   1.2 - Documented executable-confirmed offset bases and shader identifiers
 //   1.3 - Pass the embedded NUD base explicitly when seeking mesh headers
 //   1.4 - Moved the TNuccModel chunk wrapper here from nucc.bt
+//   1.5 - All fields explained; vertex types 4 and 5 use packed normals; ZBufferOffset is a float;
+//         a last material property with step 0 is no longer shown as End
 //------------------------------------------------
 
 // NSUNS4_107: 0x140A89800 builds NUD lookup tables, 0x140A8A540
 // converts headers and buffers, 0x140A388B0 uses material +0 as a shader ID.
-// Buffer offsets and table sizes below are confirmed by those routines.
-// Vertex semantic labels and render-state enums remain inherited importer
-// interpretations unless a field comment explicitly describes runtime usage.
+// Vertex layout: nummMakeNudVertex::SetType (NX 0x7101078CFC, S4 0x1409F9A10).
+// Render states: nummModelMaterial::SetRenderState / SetSamplerState (S4 0x1409FC600 / 0x1409FC6D0).
+// Draw flags: nummModelObject::Draw (S4 0x1409F7070), nummModelPrimitive::Create (S4 0x1409F4DC0).
+// Some inherited names do not match what the engine does (SourceFactor, DestinationFactor,
+// MinFilter, MipDetail). They are kept for existing scripts; their comments give the real meaning.
 
 #ifndef NUD
 #define NUD
@@ -37,12 +41,12 @@ string ReadNudVertexType(u8& value)
     {
         case 0x00: return "FloatPosition";
         case 0x01: return "FloatPosition Normal";
-        case 0x02: return "FloatPosition TangentBitangent";
-        case 0x03: return "FloatPosition Normal TangentBitangent";
-        case 0x04: return "HalfNormalPosition";
-        case 0x05: return "HalfNormalPosition TangentBitangent";
-        case 0x06: return "HalfNormalPosition Normal";
-        case 0x07: return "HalfNormalPosition Normal TangentBitangent";
+        case 0x02: return "FloatPosition Normal Bitangent";
+        case 0x03: return "FloatPosition Normal Bitangent Tangent";
+        case 0x04: return "FloatPosition PackedNormal";
+        case 0x05: return "FloatPosition PackedNormal PackedBitangent PackedTangent";
+        case 0x06: return "FloatPosition HalfNormal";
+        case 0x07: return "FloatPosition HalfNormal HalfBitangent HalfTangent";
     }
     SPrintf(str, "VertexType 0x%X", vertexType);
     return str;
@@ -130,28 +134,29 @@ u32 GetNudVertexMainSize(u8 vertexFlags)
     local u8 vertexType = vertexFlags & 0x0F;
     local u8 boneType = vertexFlags & 0xF0;
 
+    // Sizes from the tables at NX 0x71029C1C10 / 0x71029C1C70.
     if (!(vertexType & 0x04))
     {
         size += 4;
-        if (vertexType & 0x01)
+        if (vertexType & 0x03)
         {
             size += 16;
         }
         if (vertexType & 0x02)
         {
-            size += 32;
+            size += 16;
+        }
+        if ((vertexType & 0x03) == 0x03)
+        {
+            size += 16;
         }
     }
     else
     {
-        if (vertexType & 0x02)
-        {
-            size += 8;
-        }
-        if (vertexType & 0x01)
-        {
-            size += 16;
-        }
+        if ((vertexType & 0x03) == 0) size += 4;
+        if ((vertexType & 0x03) == 1) size += 12;
+        if ((vertexType & 0x03) == 2) size += 8;
+        if ((vertexType & 0x03) == 3) size += 24;
     }
 
     if (boneType == 0x10)
@@ -170,47 +175,202 @@ u32 GetNudVertexMainSize(u8 vertexFlags)
     return size;
 }
 
+// Color blend table used by nummSharedRenderState::SetAlphaBlendRenderState (NX 0x7102A688B4, S4 0x1410F2340).
+string NudBlendModeName(int mode)
+{
+    switch (mode)
+    {
+        case 0:  return "0 = opaque, replaces the background";
+        case 1:  return "1 = normal transparency by alpha";
+        case 2:  return "2 = additive (glow), scaled by alpha";
+        case 3:  return "3 = subtractive (darkens), scaled by alpha";
+        case 4:  return "4 = background multiplied by alpha";
+        case 5:  return "5 = background times alpha, minus the color times alpha";
+        case 6:  return "6 = background times color, plus background times inverted background";
+        case 7:  return "7 = background brightened by the color";
+        case 8:  return "8 = background darkened by the color";
+        case 9:  return "9 = multiply with the background";
+        case 10: return "10 = color times the background alpha";
+        case 11: return "11 = premultiplied alpha";
+        case 12: return "12 = plain additive, ignores alpha";
+    }
+    return "not a valid mode (0 to 12 exist)";
+}
+
+// The alpha channel has its own table (NX 0x7102A68950, S4 0x1410F23E0). It only differs for 9 and 10.
+string NudBlendAlphaName(int mode)
+{
+    if (mode == 9)  return "9 = background alpha is kept";
+    if (mode == 10) return "10 = alpha is set to 0";
+    return NudBlendModeName(mode);
+}
+
+string NudBlendHelp(u16& value)
+{
+    local string s = "Blend mode, not a destination factor. Color (low 4 bits): ";
+    s += NudBlendModeName(value & 0x0F);
+    if (value & 0xF0) s += ". Alpha channel (next 4 bits): " + NudBlendAlphaName((value >> 4) & 0x0F);
+    return s;
+}
+
+// Bits 0, 1, 3: nummModelObject::GetSceneId (S4 0x1409F6810). Bits 2, 5-7: SetRenderState (S4 0x1409FC600).
+string NudMaterialFlagsHelp(u16& flags)
+{
+    local string s = "Draw flags, not a blend factor: ";
+    if ((flags & 1) == 0)       s += "solid pass";
+    else if ((flags & 2) == 0)  s += "see-through, sorted by distance (0x1)";
+    else if ((flags & 8) == 0)  s += "see-through, before all sorted objects (0x1+0x2)";
+    else                        s += "see-through, after all sorted objects (0x1+0x2+0x8)";
+    if (((flags & 1) == 0) && (flags & 2)) s += "; 0x2 has no effect on solid passes";
+    if (flags & 4) s += "; does not write depth (0x4)";
+    switch ((flags >> 5) & 7)
+    {
+        case 1: s += "; stencil 1: marks both sides, no color"; break;
+        case 2: s += "; stencil 2: marks both sides where depth fails, no color"; break;
+        case 3: s += "; stencil 3: writes 1"; break;
+        case 4: s += "; stencil 4: only where marked, ignores depth"; break;
+        case 5: s += "; stencil 5: only where marked"; break;
+        case 6: s += "; stencil 6: writes 0"; break;
+        case 7: s += "; stencil 7: not valid"; break;
+    }
+    if (flags & 0xFF10) s += "; other bits are not used";
+    return s;
+}
+
+string NudCullHelp(u16& mode)
+{
+    if (mode == 0)     return "Hidden faces: 0 = none, both sides are drawn";
+    if (mode == 0x404) return "Hidden faces: 0x404 = front faces hidden (used by inflated outline shells). 0 = none, 0x405 = back";
+    if (mode == 0x405) return "Hidden faces: 0x405 = back faces hidden (normal). 0 = none, 0x404 = front";
+    if (mode == 0x408) return "Hidden faces: 0x408 = front and back in OpenGL, but the game treats it as none";
+    return "Hidden faces: not a known value, the game hides back faces. 0 = none, 0x404 = front, 0x405 = back";
+}
+
+// Same codes as the PS3 graphics library; mapping nummMapping::GetWrap (S4 0x1409FD330).
+string NudWrapHelp(u8& mode)
+{
+    local string s = "Outside the 0-1 UV range: ";
+    switch (mode)
+    {
+        case 1: return s + "1 = repeat";
+        case 2: return s + "2 = mirror";
+        case 3: return s + "3 = clamp to the edge pixel";
+        case 4: return s + "4 = border color";
+        case 5: return s + "5 = clamp";
+        case 6: return s + "6 = mirror once, then clamp";
+        case 7: return s + "7 = mirror once with border on PS3; later engines repeat";
+        case 8: return s + "8 = mirror once, then clamp";
+    }
+    return s + "unknown code, the game repeats";
+}
+
+// nummMapping::GetFilter (S4 0x1409FD2C0).
+string NudMinFilterHelp(u8& mode)
+{
+    local string s = "Despite its name, the filter when the texture looks smaller: ";
+    switch (mode)
+    {
+        case 1: return s + "1 = nearest pixel";
+        case 2: return s + "2 = smooth";
+        case 3: return s + "3 = nearest pixel, nearest mipmap";
+        case 4: return s + "4 = smooth, nearest mipmap";
+        case 5: return s + "5 = nearest pixel, blended mipmaps";
+        case 6: return s + "6 = smooth, blended mipmaps (normal)";
+        case 8: case 9: case 10: return s + "8 to 10 = anisotropic";
+    }
+    return s + "unknown code, the game uses smooth with blended mipmaps";
+}
+
+// nummModelMaterial::SetSamplerState (S4 0x1409FC6D0): signed 13-bit number in 1/256 steps.
+string NudLodBiasHelp(u32& value)
+{
+    local string s;
+    local float bias = (value & 0x1FFF) / 256.0;
+    if (value & 0x1000) bias -= 32.0;
+    SPrintf(s, "Mipmap bias = %.3f. Negative = sharper at a distance, positive = blurrier. Stored as a signed 13-bit number, 256 = 1.0", bias);
+    return s;
+}
+
+// Special numbers: nuccShaderManager::Create (NX 0x710112B844); behaviour from nuccMaterial_dx11.nsh.
+string NudShaderHelp(u32& shader)
+{
+    local string s = "Shader number in the material shader file (.nsh). ";
+    switch (shader & 0xFFFF)
+    {
+        case 0xE000: return s + "0xE000 = motion-blur pass for rigid models";
+        case 0xE100: return s + "0xE100 = motion-blur pass for skinned models";
+        case 0xE001: return s + "0xE001 = shadow pass";
+        case 0xE002: return s + "0xE002 = shadow pass that cuts holes by texture alpha";
+        case 0xEFFF: return s + "0xEFFF = empty outline pass, draws nothing";
+    }
+    switch (shader)
+    {
+        case 0x3F009: return s + "0x3F009 = screen distortion";
+        case 0x7F006: return s + "0x7F006 = water";
+    }
+    return s + "Decides the look and which textures and Property values are used";
+}
+
 typedef struct
 {
-    u8 BaseID <format=hex>;
-    u8 GroupID <format=hex>;
-    u8 SubGroupID <format=hex>;
-    u8 TextureID <format=hex>;
+    // One 32-bit texture ID. 0 is filled in while loading (nuccChunkModel::AllocateMaterialInfo NX 0x71010E05F0).
+    u8 BaseID <format=hex, comment="Texture ID, highest byte. ID 0 = use the texture of the same number in the material chunk. FFFFFFFF = none. 10000001 = built-in default.">;
+    u8 GroupID <format=hex, comment="Texture ID, second byte. The four ID bytes are read together as one number.">;
+    u8 SubGroupID <format=hex, comment="Texture ID, third byte. The four ID bytes are read together as one number.">;
+    u8 TextureID <format=hex, comment="Texture ID, lowest byte. The four ID bytes are read together as one number.">;
 
-    u32 Field04;
-    u16 Field08;
-    u16 MapMode;
-    u8 WrapModeS;
-    u8 WrapModeT;
-    u8 MinFilter;
-    u8 MagFilter;
-    u8 MipDetail;
-    u8 Field11;
-    u32 Field12;
-    u16 LOD;
-} TNudMaterialTexture <optimize=false>;
+    u32 Unused04 <comment="Not used: never read by the game. Always 0.">;
+    u16 Unused08 <comment="Not used: never read by the game. Always 0.">;
+    u16 MapMode <comment="Never read by the game, always 0. By its name, how the texture is projected (0 = by UVs).">;
+    u8 WrapModeS <comment=NudWrapHelp>;
+    u8 WrapModeT <comment=NudWrapHelp>;
+    u8 MinFilter <comment="Despite its name, the wrap code for the third axis (cube and volume textures). Same codes as WrapModeS. Normally 4, no effect on flat textures.">;
+    u8 MagFilter <comment="Filter when the texture looks larger than its size: 1 = nearest pixel, 2 = smooth.">;
+    u8 MipDetail <comment=NudMinFilterHelp>;
+    u8 Unused11 <comment="Never read by the Storm 3 or Storm 4 engine. Values 0, 1, 2 seen. Probably the PS3 anisotropy level.">;
+    u16 Unused12 <comment="Not used: never read by the game. Always 0.">;
+    u32 LOD <format=hex, comment=NudLodBiasHelp>;
+} TNudMaterialTexture <optimize=false, read=ReadTNudMaterialTexture>;
 
-typedef struct(u64 materialEnd)
+string ReadTNudMaterialTexture(TNudMaterialTexture& value)
 {
-    local u64 entryStart = FTell();
+    local string str;
+    if (value.BaseID == 0 && value.GroupID == 0 && value.SubGroupID == 0 && value.TextureID == 0)
+        return "from the material chunk";
+    if (value.BaseID == 0xFF) return "none";
+    SPrintf(str, "fixed ID %02X%02X%02X%02X", value.BaseID, value.GroupID, value.SubGroupID, value.TextureID);
+    return str;
+}
 
-    u32 MatAttSize <comment="Byte step to the next property record; zero terminates the chain.">;
-    u32 NameStart <comment="Offset into the NUD name/string buffer, not an XFBIN chunk index.">;
-    u8 Field08[3];
-    u8 ValueCount;
-    u32 Field0C;
+typedef struct(u64 materialEnd, u64 nameBase)
+{
+    local u64 entryStart <hidden=true> = FTell();
+    local string PropertyName <hidden=true> = "";
+
+    // Engine: nuccNudInfo::SetInfo (NX 0x71011157E0) walks the records; nummModelMaterial::Create
+    // (NX 0x7101088E60) skips the first 3 letters of the name and sets the shader constant g_name.
+    u32 MatAttSize <comment="Bytes from the start of this property to the next one. 0 = this is the last property (it can still hold values).">;
+    u32 NameStart <comment="Where the property name starts in the name block at the end of the NUD. NU_abc sets the shader value g_abc.">;
+    u8 Unused08[3] <comment="Not used: never read by the game. Always 0.">;
+    u8 ValueCount <comment="Number of values below. 0 = the property is ignored and the shader keeps its default.">;
+    u32 Unused0C <comment="Not used: never read by the game. Always 0.">;
+
+    if (MatAttSize != 0 || NameStart != 0 || ValueCount != 0)
+    {
+        PropertyName = ReadString(nameBase + NameStart, 64);
+    }
 
     if (ValueCount)
     {
-        f32 Values[ValueCount];
+        f32 Values[ValueCount] <comment="The numbers given to the shader. The property name on the line above says what they control.">;
     }
 
-    local u64 propertyEnd = entryStart + MatAttSize;
+    local u64 propertyEnd <hidden=true> = entryStart + MatAttSize;
     if (materialEnd != 0 && propertyEnd > materialEnd)
     {
         propertyEnd = materialEnd;
     }
-    local u32 PaddingSize = 0;
+    local u32 PaddingSize <hidden=true> = 0;
     if (MatAttSize > 0 && FTell() < propertyEnd)
     {
         PaddingSize = propertyEnd - FTell();
@@ -225,75 +385,124 @@ typedef struct(u64 materialEnd)
     }
 } TNudMaterialProperty <optimize=false>;
 
+// Meanings from the shader code in Storm 4 nuccMaterial_dx11.nsh; toneOffsetParam, shadeColor, highLightColor
+// and maskParam only exist in the later nuccMaterial_dx11e.nsh. outlineID is used by the engine, see
+// nuccChunkModel::GenerateOutlineInfo (NX 0x71010E0B5C) and nuccModel::Draw (value * 255).
+string NudPropertyMeaning(string name)
+{
+    if (name == "NU_outlineID") return "outline group / 255; probably outlines appear where IDs differ";
+    if (name == "NU_blendType") return "2nd texture: 0 over by alpha, 1 cross-fade, 2 multiply, 3 multiply color and add alpha";
+    if (name == "NU_useStColor") return "1 = tinted by the stage color, 0 = not";
+    if (name == "NU_uvScaleScreen") return "tiling of the 1st (X,Y) and 2nd (Z,W) screen overlay texture";
+    if (name == "NU_uvScaleNormal") return "tiling of the 1st (X,Y) and 2nd (Z,W) distortion normal map";
+    if (name == "NU_uvScaleAlpha") return "tiling of the distortion mask (X,Y)";
+    if (name == "NU_toneOffsetParam") return "X = how far the blue vertex color shifts the toon shading border";
+    if (name == "NU_shadeColor") return "shadow tint: red, green, blue, strength";
+    if (name == "NU_falloff") return "X = row of the edge-fade texture";
+    if (name == "NU_volumeParam") return "soft fade near other surfaces: X = start distance, Y = full distance";
+    if (name == "NU_screenProjParam") return "where the screen overlays show: X strength, Y start of the 1st; Z, W of the 2nd";
+    if (name == "NU_waterColor") return "water: red, green, blue, strength";
+    if (name == "NU_waterParam") return "water: X,Y = blend range, Z = ripple height, W = reflection or edge strength (probably)";
+    if (name == "NU_surfaceColor") return "surface: red, green, blue, alpha multiplier";
+    if (name == "NU_surfaceParam") return "surface: X,Y = strength range (probably)";
+    if (name == "NU_highLightColor") return "highlight: red, green, blue, strength";
+    if (name == "NU_maskParam") return "X not 0 = mask switched on, Y = shifts the mask strength";
+    return "meaning unknown";
+}
+
 string ReadNudMaterialProperty(TNudMaterialProperty& value)
 {
     local string str;
-    if (value.MatAttSize == 0)
+    if (value.MatAttSize == 0 && value.NameStart == 0 && value.ValueCount == 0)
     {
-        return "End";
+        return "End (no properties)";
     }
-    SPrintf(str, "NameStart[0x%X] Values[%d]", value.NameStart, value.ValueCount);
-    return str;
+    if (value.ValueCount == 0)
+    {
+        return value.PropertyName + ": no value (" + NudPropertyMeaning(value.PropertyName) + ")";
+    }
+    SPrintf(str, " = %g", value.Values[0]);
+    if (value.ValueCount > 1) str += ", ...";
+    return value.PropertyName + str + " (" + NudPropertyMeaning(value.PropertyName) + ")";
 }
 
-typedef struct(u64 materialEnd)
+typedef struct(u64 materialEnd, u64 nameBase)
 {
-    local u64 materialStart = startof(this);
-    local int textureIndex;
+    local u64 materialStart <hidden=true> = startof(this);
+    local int textureIndex <hidden=true>;
 
-    u32 ShaderID <format=hex, comment="Passed to the shader parameter/manager lookup by nuccChunkModel::Parse; previously named Flags.">;
-    u32 Field04;
+    u32 ShaderID <format=hex, comment=NudShaderHelp>;
+    u32 Unused04 <comment="Not used: never read by the game. Always 0.">;
 
-    u16 SourceFactor;
-    u16 TextureCount;
-    u16 DestinationFactor;
+    u16 SourceFactor <format=hex, comment=NudMaterialFlagsHelp>;
+    u16 TextureCount <comment="Number of Texture records below. Matches TextureCount of the same pass in the nuccChunkMaterial.">;
+    u16 DestinationFactor <format=hex, comment=NudBlendHelp>;
 
-    u8 AlphaTest;
-    u8 AlphaFunction;
-    u16 RefAlpha;
-    u16 CullMode;
+    // Together one 16-bit OpenGL code: 0x0200 never, 1 less, 2 equal, 3 lequal, 4 greater, 5 notequal, 6 gequal, 7 always.
+    u8 AlphaTest <comment="Alpha test: 2 = on, 0 = off. Not applied by the Storm 3 Switch and Storm 4 PC engines, where the shader does it with the material chunk's Alpha.">;
+    u8 AlphaFunction <comment="Alpha test rule when AlphaTest is 2: 6 = draw where alpha is at or above RefAlpha (the only one seen), 4 = above, 7 = always.">;
+    u16 RefAlpha <comment="Alpha limit for the test above, 0-255. 128 when the test is on, otherwise 0.">;
+    u16 CullMode <format=hex, comment=NudCullHelp>;
 
-    f32 Field14; // Always 0 in most files.
-    f32 Field18; // Usually 0, sometimes 1.
-    s32 ZBufferOffset;
+    u32 Unused14 <comment="Not used: never read by the game. Always 0.">;
+    f32 PolyOffsetFactor <comment="Depth shift scaled by the slope of the surface, to stop flickering between touching surfaces. Normally negative = nearer to the camera. 0 = off.">;
+    f32 ZBufferOffset <comment="Constant depth shift in depth-buffer steps, used together with PolyOffsetFactor. Normally negative = nearer to the camera. 0 = off.">;
 
     while (textureIndex < TextureCount && FTell() + 24 <= materialEnd)
     {
-        struct TNudMaterialTexture Texture <optimize=false>;
+        struct TNudMaterialTexture Texture <optimize=false, comment="One texture used by the shader and how it is sampled. The order is the shader's texture slot order.">;
         textureIndex++;
     }
-    local u32 materialRelativeOffset = FTell() - materialStart;
+    local u32 materialRelativeOffset <hidden=true> = FTell() - materialStart;
     FSeek(materialStart + Align(materialRelativeOffset, 8));
 
-    local int propIndex = 0;
-    local int finished = 0;
+    local int propIndex <hidden=true> = 0;
+    local int finished <hidden=true> = 0;
     while (!finished && FTell() + 16 <= materialEnd)
     {
-        struct TNudMaterialProperty Property(materialEnd) <read=ReadNudMaterialProperty>;
+        struct TNudMaterialProperty Property(materialEnd, nameBase) <read=ReadNudMaterialProperty, comment="A named number given to the shader.">;
         if (Property.MatAttSize == 0)
         {
             finished = 1;
         }
         propIndex++;
     }
-} TNudMaterial <optimize=false>;
+} TNudMaterial <optimize=false, read=ReadTNudMaterial>;
+
+string ReadTNudMaterial(TNudMaterial& value)
+{
+    local string str;
+    SPrintf(str, "Shader 0x%X, %d textures", value.ShaderID, value.TextureCount);
+    return str;
+}
+
+// Low 3 bits: nummModelPrimitive::Create (NX 0x7101086C58, S4 0x1409F4DC0).
+string NudFaceFlagHelp(u8& flags)
+{
+    local string s = "Set:";
+    if (flags == 0) return "0 = rigid mesh, first material drawn by default. (0x4 = skinned)";
+    if (flags & 4) s += " 0x4 skinned mesh, reads the skinned vertex buffer;";
+    if (flags & 3) s += " bits 0-1 = which material pass is drawn by default;";
+    if (flags & 0xF8) s += " other bits are not used;";
+    return s;
+}
 
 typedef struct
 {
-    u32 PolyClumpStart <comment="Relative to the NUD index-buffer base, not the file start.">;
-    u32 VertClumpStart <comment="Relative to the primary vertex-buffer base.">;
-    u32 VertAddClumpStart <comment="Relative to the additional/skinned vertex-buffer base.">;
+    u32 PolyClumpStart <comment="Where this mesh's indices start: bytes from the start of the index buffer.">;
+    u32 VertClumpStart <comment="Where this mesh's data starts in the vertex buffer: whole vertices if rigid, only colors and UVs if skinned.">;
+    u32 VertAddClumpStart <comment="Where this mesh's positions, normals and bone weights start in the skinned vertex buffer. 0 if rigid.">;
 
-    u16 VertexCount;
-    u8 VertexFlags <read=ReadNudVertexType>;
-    u8 UvColorFlags <read=ReadNudUvColorFlags>;
+    u16 VertexCount <comment="Number of vertices.">;
+    u8 VertexFlags <read=ReadNudVertexType, comment="Vertex contents. Low 4 bits: position and normal format. High 4 bits: 0 = no bones, 1 = four bones per vertex as floats.">;
+    u8 UvColorFlags <read=ReadNudUvColorFlags, comment="High 4 bits: number of UV sets. Low 4 bits: vertex color and UV number format.">;
 
-    u32 MaterialOffsets[4] <comment="Offsets from NDP3 start; engine stops at the first zero slot.">;
+    u32 MaterialOffsets[4] <comment="One material per draw pass, bytes from NDP3; 0 = none. Order: main, then outline, motion blur, shadow if present (see RiggingFlag).">;
 
-    u16 FaceCount <comment="Number of 16-bit index entries, not the number of triangles.">;
-    u8 FaceSize;
-    u8 FaceFlag;
-    u32 Padding[3] <hidden=true>;
+    u16 FaceCount <comment="Number of 16-bit indices, not triangles. They form triangle strips; 0xFFFF starts a new strip.">;
+    u8 FaceSize <comment="Not used by the Storm 3 or Storm 4 engine. Always 0.">;
+    u8 FaceFlag <format=hex, comment=NudFaceFlagHelp>;
+    u32 Padding[3] <hidden=true, comment="Not used. Always 0.">;
 } TNudMeshHeader <optimize=false, read=ReadNudMeshHeader>;
 
 string ReadNudMeshHeader(TNudMeshHeader& value)
@@ -307,157 +516,194 @@ string ReadNudMeshHeader(TNudMeshHeader& value)
     return str;
 }
 
-typedef struct(u64 nudStart)
+// nummModelObject::VisibleCheck and Draw (NX 0x7101076544 / 0x7101076660, S4 0x1409F7940 / 0x1409F7070).
+string NudBoneFlagsHelp(u16& flags)
 {
-    struct TVector4 BoundingSphere;
-    f32 UnknownValues[4];
-    u32 NameStart;
-    u16 Field24;
-    u16 BoneFlags;
-    s16 SingleBind;
-    u16 MeshCount;
-    u32 MeshHeaderStart <comment="Offset from NDP3 start to MeshCount headers, each 0x30 bytes.">;
+    local string s = "Set:";
+    if (flags == 0) return "0 = rigid group, skipped when its bounding sphere is off screen. (4 skinned, 8 single bone, 0x10 always drawn)";
+    if (flags & 0x04) s += " 0x4 skinned (only a marker, the mesh FaceFlag decides);";
+    if (flags & 0x08) s += " 0x8 moved by the one bone in SingleBind;";
+    if (flags & 0x10) s += " 0x10 always drawn, no off-screen check;";
+    if (flags & 0x20) s += " 0x20 cancels 0x8;";
+    if (flags & 0xFFC3) s += " unknown bits;";
+    return s;
+}
+
+typedef struct(u64 nudStart, u64 nameBase)
+{
+    struct TVector4 BoundingSphere <comment="Sphere around the group: X, Y, Z center, W radius. Used to skip the group when it is off screen.">;
+    struct TVector3 SortCenter <comment="Point whose distance to the camera decides the drawing order of see-through meshes. Always 0,0,0 (the model origin).">;
+    f32 SortBias <comment="Added to the depth of SortCenter when sorting see-through meshes. Usually 0. Changes the order only, not the position.">;
+    u32 NameStart <comment="Where the group name starts in the name block at the end of the NUD. Always 0, the first name.">;
+    u16 Unused24 <comment="Not used: copied by the loader but never read. Always 0.">;
+    u16 BoneFlags <format=hex, comment=NudBoneFlagsHelp>;
+    s16 SingleBind <comment="Bone that moves the whole group when BoneFlags has 0x8 (position in the clump's bone list). -1 = not used, as in every file checked.">;
+    u16 MeshCount <comment="Number of meshes in this group. Each has its own materials.">;
+    u32 MeshHeaderStart <comment="Offset from NDP3 start to MeshCount headers, each 0x30 bytes. The game ignores it and expects them right after the group list.">;
+    local string GroupName <hidden=true> = ReadString(nameBase + NameStart, 128);
 
     FPush();
     // MeshHeaderStart is NDP3-relative. An enclosing model wrapper can be
     // 0x1C or 0x34 bytes long, so walking its parents is not a valid base.
     FSeek(nudStart + MeshHeaderStart);
-    struct TNudMeshHeader Meshes[MeshCount] <optimize=false>;
+    struct TNudMeshHeader Meshes[MeshCount] <optimize=false, comment="Mesh headers: where each mesh's indices, vertices and materials are.">;
     FPop();
-} TNudMeshGroup <optimize=false>;
+} TNudMeshGroup <optimize=false, read=ReadTNudMeshGroup>;
+
+string ReadTNudMeshGroup(TNudMeshGroup& value)
+{
+    local string str;
+    SPrintf(str, ": %d meshes", value.MeshCount);
+    return value.GroupName + str;
+}
 
 typedef struct(u8 uvColorFlags)
 {
-    local u8 uvCount = uvColorFlags >> 4;
-    local u8 uvType = uvColorFlags & 0x0F;
-    local int u;
+    local u8 uvCount <hidden=true> = uvColorFlags >> 4;
+    local u8 uvType <hidden=true> = uvColorFlags & 0x0F;
+    local int u <hidden=true>;
 
     if (uvType & 0x02)
     {
-        u8 Color[4];
+        u8 Color[4] <comment="Vertex color: red, green, blue, alpha, each 0-255.">;
     }
     else if (uvType & 0x04)
     {
-        f16 Color[4];
+        f16 Color[4] <comment="Vertex color: red, green, blue, alpha, 1.0 = full.">;
     }
 
     for (u = 0; u < uvCount; u++)
     {
         if (uvType & 0x01)
         {
-            struct TVector2 UVFloat;
+            struct TVector2 UVFloat <comment="Texture position: X = across, Y = down. One per UV set, in order.">;
         }
         else
         {
-            struct TVector2Half UVHalf;
+            struct TVector2Half UVHalf <comment="Texture position: X = across, Y = down. One per UV set, in order.">;
         }
     }
 } TNudUvColor <optimize=false>;
 
 typedef struct(u8 vertexFlags)
 {
-    local u8 vertexType = vertexFlags & 0x0F;
-    local u8 boneType = vertexFlags & 0xF0;
+    local u8 vertexType <hidden=true> = vertexFlags & 0x0F;
+    local u8 boneType <hidden=true> = vertexFlags & 0xF0;
 
-    struct TVector3 Position;
+    struct TVector3 Position <comment="Position in model units, relative to the bone or model origin.">;
 
     if (!(vertexType & 0x04))
     {
-        f32 PositionW;
+        f32 PositionW <comment="Fourth position number. Always 1.">;
 
-        if (vertexType & 0x01)
+        if (vertexType & 0x03)
         {
-            struct TVector3 Normal;
-            f32 NormalW;
+            struct TVector3 Normal <comment="Direction the surface faces (length 1), used for lighting.">;
+            f32 NormalW <comment="Fourth normal number, not a direction. 0 or 1, no effect.">;
         }
 
         if (vertexType & 0x02)
         {
-            struct TVector4 Bitangent;
-            struct TVector4 Tangent;
+            struct TVector4 Bitangent <comment="Loaded as the binormal, for normal maps. Mostly follows texture U; in Storm 2 and Generations mostly V. All 0 = not filled in.">;
+        }
+
+        if ((vertexType & 0x03) == 0x03)
+        {
+            struct TVector4 Tangent <comment="Loaded as the tangent, for normal maps. Mostly follows texture V; in Storm 2 and Generations mostly U. All 0 = not filled in.">;
         }
     }
     else
     {
         if (vertexType & 0x02)
         {
-            f16 Normal[3];
-            f16 NormalW;
+            f16 Normal[3] <comment="Direction the surface faces (length 1) as X, Y, Z, used for lighting.">;
+            f16 NormalW <comment="Fourth normal number, not a direction. 0 or 1, no effect.">;
+            if (vertexType & 0x01)
+            {
+                f16 Bitangent[4] <comment="X, Y, Z, W. Loaded as the binormal, for normal maps. Mostly follows texture U; in Storm 2 and Generations mostly V.">;
+                f16 Tangent[4] <comment="X, Y, Z, W. Loaded as the tangent, for normal maps. Mostly follows texture V; in Storm 2 and Generations mostly U.">;
+            }
         }
-
-        if (vertexType & 0x01)
+        else
         {
-            f16 Bitangent[4];
-            f16 Tangent[4];
+            // Types 4 and 5 are supported by the engine but not used by any file checked.
+            u32 PackedNormal <format=hex, comment="Surface direction packed into 32 bits. Probably 11, 11 and 10 bits for X, Y, Z.">;
+            if (vertexType & 0x01)
+            {
+                u32 PackedBitangent <format=hex, comment="Binormal for normal maps, packed like PackedNormal.">;
+                u32 PackedTangent <format=hex, comment="Tangent for normal maps, packed like PackedNormal.">;
+            }
         }
     }
 
+    // The Storm 3 and Storm 4 engines only accept bone type 0x10. The other two are kept from the importer.
     if (boneType == 0x10)
     {
-        u32 BoneID[4];
-        f32 BoneWeight[4];
+        u32 BoneID[4] <comment="The four bones that move this vertex: positions in CoordNodeIndices of the clump. 49664 in morph targets = none, the base model has them.">;
+        f32 BoneWeight[4] <comment="How strongly each of the four bones pulls, 0 to 1. Adds up to 1. 0 = that bone is ignored. All 0 in morph targets.">;
     }
     else if (boneType == 0x20)
     {
-        u16 BoneID[4];
-        f16 BoneWeight[4];
+        u16 BoneID[4] <comment="The four bones that move this vertex. The Storm engines do not support this format.">;
+        f16 BoneWeight[4] <comment="How strongly each bone pulls, 0 to 1. The Storm engines do not support this format.">;
     }
     else if (boneType == 0x40)
     {
-        u8 BoneID[4];
-        u8 BoneWeight[4];
+        u8 BoneID[4] <comment="The four bones that move this vertex. The Storm engines do not support this format.">;
+        u8 BoneWeight[4] <comment="How strongly each bone pulls, 0 to 255. The Storm engines do not support this format.">;
     }
 } TNudVertexMain <optimize=false>;
 
 typedef struct(u16 faceCount, u64 faceEnd)
 {
-    local int faceIndex;
+    local int faceIndex <hidden=true>;
     for (faceIndex = 0; faceIndex < faceCount && FTell() + 2 <= faceEnd; faceIndex++)
     {
-        u16 Index;
+        u16 Index <comment="Vertex number. Each index makes a triangle with the two before it. 65535 = start a new strip.">;
     }
 } TNudFaceBuffer <optimize=false>;
 
+// NUD20 header: nuccNudEndianConvert_Header (NX 0x7101115E1C), nuccNudInfo::SetInfo (NX 0x71011157E0).
 typedef struct
 {
-    local u64 nudStart = startof(this);
-    local int g;
-    local int m;
-    local int v;
-    local int materialSlot;
-    local int materialEndSlot;
-    local u32 materialOffset;
-    local u32 materialEndOffset;
-    local u32 uvColorSize;
-    local u32 vertexMainSize;
-    local u64 faceBufferEnd;
-    local u64 vertexBufferEnd;
+    local u64 nudStart <hidden=true> = startof(this);
+    local int g <hidden=true>;
+    local int m <hidden=true>;
+    local int v <hidden=true>;
+    local int materialSlot <hidden=true>;
+    local int materialEndSlot <hidden=true>;
+    local u32 materialOffset <hidden=true>;
+    local u32 materialEndOffset <hidden=true>;
+    local u32 uvColorSize <hidden=true>;
+    local u32 vertexMainSize <hidden=true>;
+    local u64 faceBufferEnd <hidden=true>;
+    local u64 vertexBufferEnd <hidden=true>;
 
-    char Magic[4]; Assert(Magic == "NDP3");
-    u32 FileSize;
-    u16 Version;
-    u16 MeshGroupCount;
+    char Magic[4] <comment="Always NDP3: big-endian NUD model data.">; Assert(Magic == "NDP3");
+    u32 FileSize <comment="Size of the whole NUD in bytes. Always equal to NudSize in the chunk.">;
+    u16 Version <format=hex, comment="NUD format version, always 0x200 (2.0). Not checked by the game.">;
+    u16 MeshGroupCount <comment="Number of MeshGroups. Always 1 in the files checked.">;
 
     // Bone indices in the clump coord array.
-    u16 BoneStart;
-    u16 BoneEnd;
+    u16 BoneStart <comment="Lowest bone used by the skinned vertices, or a smaller number. Not read by the game. 0 for rigid models, 49664 in morph targets.">;
+    u16 BoneEnd <comment="Highest bone the skinned vertices may use. The game prepares BoneEnd + 1 bone matrices. 0 for rigid models, 49664 in morph targets.">;
 
     u32 PolyClumpStartRaw <comment="Index buffer begins at NDP3 start + 0x30 + this value.">;
-    u32 PolyClumpSize;
-    local u32 PolyClumpStart = PolyClumpStartRaw + 0x30;
+    u32 PolyClumpSize <comment="Size of the index buffer in bytes (all meshes together).">;
+    local u32 PolyClumpStart <comment="Calculated: index buffer start, in bytes from NDP3."> = PolyClumpStartRaw + 0x30;
 
-    u32 VertClumpSize;
-    local u32 VertClumpStart = PolyClumpStart + PolyClumpSize;
+    u32 VertClumpSize <comment="Size of the vertex buffer in bytes: whole vertices of rigid meshes, colors and UVs of skinned ones.">;
+    local u32 VertClumpStart <comment="Calculated: vertex buffer start, in bytes from NDP3."> = PolyClumpStart + PolyClumpSize;
 
-    u32 VertAddClumpSize;
-    local u32 VertAddClumpStart = VertClumpStart + VertClumpSize;
+    u32 VertAddClumpSize <comment="Size of the skinned vertex buffer in bytes: positions, normals, bones. 0 for rigid models.">;
+    local u32 VertAddClumpStart <comment="Calculated: skinned vertex buffer start, in bytes from NDP3."> = VertClumpStart + VertClumpSize;
 
-    local u32 NameStart = VertAddClumpStart + VertAddClumpSize;
+    local u32 NameStart <comment="Calculated: start of the name block, in bytes from NDP3. Holds the group and material property names."> = VertAddClumpStart + VertAddClumpSize;
     // Name offsets refer to this final buffer; not the chunk-table name strings.
 
-    struct TVector4 BoundingSphere;
+    struct TVector4 BoundingSphere <comment="Sphere around the whole model: X, Y, Z center, W radius. The model is not drawn when it is off screen.">;
 
-    struct TNudMeshGroup MeshGroups(nudStart)[MeshGroupCount] <optimize=false>;
+    struct TNudMeshGroup MeshGroups(nudStart, nudStart + NameStart)[MeshGroupCount] <optimize=false, comment="Groups of meshes. Each lists its meshes and shares one bounding sphere.">;
 
     FPush();
     {
@@ -487,14 +733,14 @@ typedef struct
                                     }
 
                                     FSeek(nudStart + materialOffset);
-                                    struct TNudMaterial Material(nudStart + materialEndOffset) <optimize=false>;
+                                    struct TNudMaterial Material(nudStart + materialEndOffset, nudStart + NameStart) <optimize=false, comment="Settings of one draw pass, in MaterialOffsets order.">;
                                 }
                             }
-                        } Materials;
+                        } Materials <comment="All draw passes of one mesh.">;
                     }
-                } MeshGroup;
+                } MeshGroup <comment="One per mesh group, with its meshes in order.">;
             }
-        } MaterialBuffers;
+        } MaterialBuffers <comment="Shader, texture and blending settings, per mesh group and mesh.">;
     }
     FPop();
 
@@ -512,12 +758,12 @@ typedef struct
                         {
                             FSeek(nudStart + PolyClumpStart + MeshGroups[g].Meshes[m].PolyClumpStart);
                             faceBufferEnd = nudStart + PolyClumpStart + PolyClumpSize;
-                            struct TNudFaceBuffer Faces(MeshGroups[g].Meshes[m].FaceCount, faceBufferEnd);
+                            struct TNudFaceBuffer Faces(MeshGroups[g].Meshes[m].FaceCount, faceBufferEnd) <comment="Triangle strip of one mesh, in mesh order.">;
                         }
                     }
-                } MeshGroup;
+                } MeshGroup <comment="One per mesh group, with its meshes in order.">;
             }
-        } FaceBuffers;
+        } FaceBuffers <comment="Index buffer: how vertices connect into triangles, per mesh group and mesh.">;
     }
     FPop();
 
@@ -542,9 +788,9 @@ typedef struct
                             {
                                 for (v = 0; v < MeshGroups[g].Meshes[m].VertexCount && FTell() + uvColorSize <= vertexBufferEnd; v++)
                                 {
-                                    struct TNudUvColor UvColor(MeshGroups[g].Meshes[m].UvColorFlags);
+                                    struct TNudUvColor UvColor(MeshGroups[g].Meshes[m].UvColorFlags) <comment="Color and texture position of the vertex with the same number.">;
                                 }
-                            } UvColorBuffer;
+                            } UvColorBuffer <comment="Colors and UVs of one skinned mesh, one entry per vertex.">;
 
                             FSeek(nudStart + VertAddClumpStart + MeshGroups[g].Meshes[m].VertAddClumpStart);
                             vertexBufferEnd = nudStart + VertAddClumpStart + VertAddClumpSize;
@@ -552,9 +798,9 @@ typedef struct
                             {
                                 for (v = 0; v < MeshGroups[g].Meshes[m].VertexCount && FTell() + vertexMainSize <= vertexBufferEnd; v++)
                                 {
-                                    struct TNudVertexMain Vertex(MeshGroups[g].Meshes[m].VertexFlags);
+                                    struct TNudVertexMain Vertex(MeshGroups[g].Meshes[m].VertexFlags) <comment="One vertex. Same number as in the other buffers and in Faces.">;
                                 }
-                            } VertexBuffer;
+                            } VertexBuffer <comment="Positions, normals and bone weights of one skinned mesh, one entry per vertex.">;
                         }
                         else
                         {
@@ -567,90 +813,97 @@ typedef struct
                             {
                                 for (v = 0; v < MeshGroups[g].Meshes[m].VertexCount && FTell() + vertexMainSize + uvColorSize <= vertexBufferEnd; v++)
                                 {
-                                    struct TNudVertexMain Vertex(MeshGroups[g].Meshes[m].VertexFlags);
-                                    struct TNudUvColor UvColor(MeshGroups[g].Meshes[m].UvColorFlags);
+                                    struct TNudVertexMain Vertex(MeshGroups[g].Meshes[m].VertexFlags) <comment="One vertex. Same number as in the other buffers and in Faces.">;
+                                    struct TNudUvColor UvColor(MeshGroups[g].Meshes[m].UvColorFlags) <comment="Color and texture position of the vertex with the same number.">;
                                 }
-                            } VertexBuffer;
+                            } VertexBuffer <comment="One rigid mesh: Vertex and UvColor alternate, one pair per vertex.">;
                         }
                     }
-                } MeshGroup;
+                } MeshGroup <comment="One per mesh group, with its meshes in order.">;
             }
-        } VertexBuffers;
+        } VertexBuffers <comment="Vertices, per mesh group and mesh.">;
     }
     FPop();
 
     FSeek(nudStart + FileSize);
-} TNud <optimize=false>;
+} TNud <optimize=false, read=ReadTNud>;
+
+string ReadTNud(TNud& value)
+{
+    if (value.MeshGroupCount == 0) return "empty";
+    return ReadTNudMeshGroup(value.MeshGroups[0]);
+}
 
 #ifdef XFBIN
 typedef struct
 {
     // NX 0x71010E0F20 / PC 0x140A388B0. Serialized references are not runtime pointers.
-    u16 MaterialGroupCount <comment="Former Field00. Number of material-index groups after the NUD payload.">;
-    u16 RiggingFlag;
+    // RiggingFlag, Attributes, RenderLayer and LightModeID are explained by functions in nuccChunkModelPrimitiveBatch.bt.
+    u16 MaterialGroupCount <comment="Number of MaterialGroup lists after the NUD. Always equal to MeshGroupCount in the NUD.">;
+    u16 RiggingFlag <format=hex, comment=NuccModelRiggingHelp>;
 
-    u16 Attributes <format=hex, comment="Mask 0x04 adds six float32 bounding-box components before the NUD.">;
-    local u32 PageStartForRead = parentof(parentof(this)).pageStart;
+    u16 Attributes <format=hex, comment=NuccModelAttributesHelp>;
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(this)).pageStart;
 
     if ( parentof(this).Version > 0x73 && parentof(this).Version < 0x76 )
     {
-        u16 Padding0;
-        u32 ClumpIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart)>;
-        u32 HitIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart)>;
-        u32 MeshBoneIndex <comment="Stored numeric bone/coordinate selector; NOT resolved through the XFBIN page index table.">;
-        u32 NudSize <comment="Embedded NUD byte count; material groups follow these bytes.">;
-        u8 RenderLayer <comment="Versions 0x74/0x75 store this at payload +0x18.">;
-        u8 Reserved19;
-        u8 LightModeID <comment="Versions 0x74/0x75 store this at payload +0x1A.">;
-        u8 Reserved1B;
+        u16 Padding0 <format=hex, comment="Padding, never read. Holds leftover garbage from the exporter.">;
+        u32 ClumpIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Skeleton (nuccChunkClump) this model belongs to. Page-local chunk slot.">;
+        u32 HitIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Collision mesh (nuccChunkModelHit) that moves with this model. The empty chunk (nuccChunkNull) = none.">;
+        u32 MeshBoneIndex <comment="Bone this model hangs on: position in CoordNodeIndices of the clump (not a chunk slot). Gives a rigid model its place.">;
+        u32 NudSize <comment="Size of the NUD mesh data in bytes. The material lists follow it.">;
+        u8 RenderLayer <comment=NuccModelRenderLayerHelp>;
+        u8 Reserved19 <comment="Padding, never read. Always 0.">;
+        u8 LightModeID <comment=NuccModelLightModeHelp>;
+        u8 Reserved1B <comment="Padding, never read. Always 0.">;
     }
     else
     {
         if ( parentof(this).Version > 0x75 )
         {
-            u8 RenderLayer;
-            u8 LightModeID;
+            u8 RenderLayer <comment=NuccModelRenderLayerHelp>;
+            u8 LightModeID <comment=NuccModelLightModeHelp>;
         }
         else
         {
-            u8 LegacyReserved06[2] <comment="The inspected loaders default runtime layer/light-mode bytes to zero for versions through 0x73.">;
+            u8 LegacyReserved06[2] <comment="Never read in versions up to 0x73, holds leftover garbage. The game uses render layer 0 and light mode 0 instead.">;
         }
         if ( parentof(this).Version > 0x73 )
-            u32 LightCategoryFlag;
-        u32 ClumpIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart)>;
-        u32 HitIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart)>;
-        u32 MeshBoneIndex <comment="Stored numeric bone/coordinate selector; NOT resolved through the XFBIN page index table.">;
-        u32 NudSize <comment="Embedded NUD byte count; material groups follow these bytes.">;
+            u32 LightCategoryFlag <format=hex, comment="Light group number. Stored by the loader, but no code using it was found. Always 0 in the files checked.">;
+        u32 ClumpIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Skeleton (nuccChunkClump) this model belongs to. Page-local chunk slot.">;
+        u32 HitIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Collision mesh (nuccChunkModelHit) that moves with this model. The empty chunk (nuccChunkNull) = none.">;
+        u32 MeshBoneIndex <comment="Bone this model hangs on: position in CoordNodeIndices of the clump (not a chunk slot). Gives a rigid model its place.">;
+        u32 NudSize <comment="Size of the NUD mesh data in bytes. The material lists follow it.">;
     }
 
     if ( Attributes & 0x04 )
     {
-        f32 BoundingBox[6] <comment="Two XYZ vectors passed to nuccBoundingBox; serialized as float32.">;
+        f32 BoundingBox[6] <comment="Box around the model relative to its bone: lowest X, Y, Z, then highest X, Y, Z. Stored when Attributes has 0x4.">;
     }
 
     #ifdef NUD
         FPushBase();
         {
-            struct TNud Nud;
+            struct TNud Nud <comment="The mesh itself: materials, triangles and vertices.">;
         }
         FPopBase();
     #else
-        u8 Data[NudSize];
+        u8 Data[NudSize] <comment="Raw NUD mesh data.">;
     #endif
 
-    local u32 materialGroup;
+    local u32 materialGroup <hidden=true>;
     for ( materialGroup = 0; materialGroup < MaterialGroupCount; materialGroup++ )
     {
         struct
         {
-            u16 MaterialCount;
+            u16 MaterialCount <comment="Number of materials listed. Always equal to MeshCount of the same mesh group.">;
             if ( MaterialCount )
-                struct TXfbinChunkIndexU32 MaterialIndices(PageStartForRead)[MaterialCount];
-        } MaterialGroup <optimize=false>;
+                struct TXfbinChunkIndexU32 MaterialIndices(PageStartForRead)[MaterialCount] <comment="Material (nuccChunkMaterial) of each mesh, in mesh order. It supplies the textures of all draw passes of that mesh.">;
+        } MaterialGroup <optimize=false, comment="Materials for the mesh group with the same number.">;
     }
 } TNuccModel;
 #endif
 
 #ifndef XFBIN
-    struct TNud Nud;
+    struct TNud Nud <comment="NUD model data (stand-alone file).">;
 #endif

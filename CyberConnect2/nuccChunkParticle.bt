@@ -3,13 +3,18 @@
 //
 //      File: nuccChunkParticle.bt
 //   Authors: SutandoTsukai181, TheLeonX, Hydra
-//   Version: 2.4
+//   Version: 2.7
 //   Purpose: Parse CC2 nuccChunkParticle data
 //   History:
 //   1.0 - Initial release
 //   1.1 - Names/layout updated from Blender-XFBIN-Importer br_particle.py
 //   2.0 - Layout updated from Storm 4 and Connections 1.70 executables
 //   2.1 - Corrected field types and Connections cutouts
+//   2.5 - Avoided false cutout detection in Storm 4 v0x7B chunks
+//   2.6 - Section sizes as stored in game files; unused fields marked
+//         (matches the Storm 4 Evo Toolbox Particle Editor)
+//   2.7 - Every field explained in the Comment column; GeneratorFlags bit 0x04
+//         identified (live particles vanish when the effect ends)
 //------------------------------------------------
 
 #include "/../include.h";
@@ -52,16 +57,26 @@ enum <u8> TEmitMode
     Burst = 1
 };
 
+// Bit mask: 0x01 random scale per axis, 0x02 use the stored colors,
+//           0x04 remove live particles when the effect ends, 0x10 spread spawns along the path.
 enum <u16> TGeneratorFlags
 {
     NoFlags = 0x00,
     RandomScaleXYZ = 0x01,
     UseColor = 0x02,
     ScaleAndColor = 0x03,
+    ClearOnEnd = 0x04,
+    ScaleAndClear = 0x05,
+    ColorAndClear = 0x06,
+    ScaleColorClear = 0x07,
     SmoothPath = 0x10,
     PathAndScale = 0x11,
     PathAndColor = 0x12,
-    AllFlags = 0x13
+    PathScaleColor = 0x13,
+    PathAndClear = 0x14,
+    PathScaleClear = 0x15,
+    PathColorClear = 0x16,
+    AllFlags = 0x17
 };
 
 enum <u32> TForceScope
@@ -76,13 +91,13 @@ enum <u32> TForceScope
     AllForces = 0x10101
 };
 
-enum <u32> TDrawFlags
+typedef enum <u32>
 {
     NoDrawFlags = 0x00000,
     DrawColor = 0x00020,
-    SortParticles = 0x00800,
+    SortParticles = 0x00800, // Takes the sprite OUT of depth sorting (fixed draw priority).
     VertexColor = 0x10000
-};
+} TDrawFlags;
 
 enum <u8> TSpace
 {
@@ -98,6 +113,7 @@ enum <u8> TRadiusMode
 
 enum <u32> TResourceType
 {
+    NoResource = 0,
     Clump = 1,
     Animation = 2,
     Sprite3D = 3,
@@ -144,94 +160,123 @@ string ReadTParticleTimelineValue(u32& value)
     local string state = "Stop";
     if (value & 0x80000000) state = "Start";
     else if (value & 0x40000000) state = "Clear";
-    SPrintf(str, "%s - %u ms", state, value & 0x0FFFFFFF);
+    SPrintf(str, "%s - %u ms (frame %.1f at 30 FPS)", state, value & 0x0FFFFFFF, (value & 0x0FFFFFFF) * 0.03);
+    return str;
+}
+
+string ParticleDrawFlagsComment(TDrawFlags& value)
+{
+    local u32 flags = value;
+    local string str;
+    SPrintf(str, "Only used by Sprite3D and Sprite2D; leftover garbage for other types. As a sprite: blend mode %u", flags & 0xF);
+    if ((flags & 0xF) == 0) str += " (opaque)";
+    if ((flags & 0xF) == 1) str += " (normal alpha)";
+    if ((flags & 0xF) == 2) str += " (additive)";
+    if ((flags & 0xF) == 3) str += " (probably subtractive)";
+    if (flags & 0x20) str += ", tinted by the emitter colors";
+    else str += ", ignores the emitter colors";
+    if (flags & 0x800) str += ", not depth sorted";
+    if (flags & 0x10000) str += ", per-corner colors";
     return str;
 }
 
 typedef struct
 {
-    f32 R;
-    f32 G;
-    f32 B;
-    f32 A;
+    f32 R <comment="Red, 0 to 1. Forced to 1 by the game when GeneratorFlags has no UseColor bit (0x02).">;
+    f32 G <comment="Green, 0 to 1. Forced to 1 by the game when GeneratorFlags has no UseColor bit (0x02).">;
+    f32 B <comment="Blue, 0 to 1. Forced to 1 by the game when GeneratorFlags has no UseColor bit (0x02).">;
+    f32 A <comment="Opacity, 0 to 1. Always used; it is multiplied by the FadeIn / FadeOut opacity.">;
 
-    local int bgcolor_particle =
+    local int bgcolor_particle <hidden=true> =
         (R * 0xFF) + (G * 0xFF) * 0x100 + (B * 0xFF) * 0x10000;
 } TParticleColor <bgcolor=bgcolor_particle>;
 
 typedef struct
 {
-    u32 Position; // Unused by game loader: sections are read sequentially.
-    u16 EntryCount;
-    u16 EntrySize; // Unused for fixed records; used as total bytes for the timeline section.
-} TParticleHeader;
+    f32 R <comment="Red of this vertex, 0 to 1.">;
+    f32 G <comment="Green of this vertex, 0 to 1.">;
+    f32 B <comment="Blue of this vertex, 0 to 1.">;
+    f32 A <comment="Opacity of this vertex, 0 to 1.">;
+
+    local int bgcolor_cutout <hidden=true> =
+        (R * 0xFF) + (G * 0xFF) * 0x100 + (B * 0xFF) * 0x10000;
+} TParticleCutoutColor <bgcolor=bgcolor_cutout>;
+
+typedef struct
+{
+    u32 Position <comment="Unused: an offset written by the export tool. It usually does not match the real position; the game reads the sections one after another.">;
+    u16 EntryCount <comment="Number of records in this section.">;
+    u16 SectionSize <comment="Bytes of the whole section (a few files store one record's size). The game only uses it for the timeline section.">;
+} TParticleHeader <read=ReadTParticleHeader>;
 
 typedef struct(u32 currentPageStart)
 {
-    local u32 pageStart = currentPageStart;
+    local u32 pageStart <hidden=true> = currentPageStart;
 
     u32 AnimationChunkIndex
-        <read=ReadTXfbinChunkIndexU32(this, parentof(this).pageStart)>;
-    u32 EntryIndex; // Unused for NX attachment (ordinal + 1); used by Connections cutout lookup.
-    u8 Reserved08[8]; // +08: replaced on load with animation reference. +0C: unknown runtime slot.
+        <read=ReadTXfbinChunkIndexU32(this, parentof(this).pageStart), comment="nuccChunkAnm that plays this effect. The game links the animation through the first emitter.">;
+    u32 EntryIndex <comment="Emitter ID: position in this list + 1. Resources, spawn points and force fields point to it. The game expects exactly 1, 2, 3...">;
+    u32 Unused08 <format=hex, comment="Unused: 0 in the file; the game stores the animation reference here at load.">;
+    u32 Unused0C <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
 
-    enum TEmitMode AllocationMode;
-    enum TSpawnType SpawnType;
-    enum TDirectionType DirectionType;
-    enum TFollowMode ParticleInstanceMode;
-    enum TRotationType RotationType;
-    u8 ControlRate; // Low 6 bits: time rate; 0 uses game default. High 2 bits: unknown use.
-    enum TGeneratorFlags GeneratorFlags; // Named bits are used; other bits have no confirmed game use.
-    enum TForceScope ForceFieldMask; // Bits 0, 8 and 16 are used; other bits have no confirmed game use.
-    s16 GeneratorEndTime; // -1 = endless; otherwise generator update count.
-    u8 Cutout; // Nonzero enables cutouts in 0x7B+; Connections clears it for older versions.
-    u8 Reserved1F <format=hex>; // Unknown: no confirmed game use.
+    enum TEmitMode AllocationMode <comment="Continuous: ParticleCountOrRate particles per second. Burst: all of them at once on every Start event.">;
+    enum TSpawnType SpawnType <comment="Shape particles appear on. Circle: XY plane of the bone. Tube: along the line between two or more spawn points.">;
+    enum TDirectionType DirectionType <comment="First movement direction: away from the center, toward it, random, or a cone around Direction of the spawn point.">;
+    enum TFollowMode ParticleInstanceMode <comment="Free: ignores the emitter once born. Follow: keeps moving along with it. Inherit: keeps the emitter's speed from birth.">;
+    enum TRotationType RotationType <comment="Starting rotation. RandomRotation: all 3 axes. Aligned: faces its movement. AlignedRandom: aligned plus a random Y turn.">;
+    u8 ControlRate <comment="Particle updates per second (low 6 bits; 0 = game frame rate). 30 in every stock file: lifetime and speed then count in 1/30 s.">;
+    enum TGeneratorFlags GeneratorFlags <comment="Add: 01 random scale per axis, 02 use the colors below (else white), 04 vanish when the effect ends, 10 fill gaps on a moving path.">;
+    enum TForceScope ForceFieldMask <comment="Which force fields move these particles. Add: 1 this emitter's, 100 the whole effect's, 10000 (hex) world fields.">;
+    s16 GeneratorEndTime <comment="Game updates after which the emitter stops for good. -1 = never. The timeline is the usual way to stop.">;
+    u8 Cutout <comment="0x7B+ (Connections): nonzero = draw this emitter's resources with the CutoutData shapes. Ignored in older versions, where it holds garbage.">;
+    u8 Unused1F <format=hex, comment="Unused: never read. Leftover memory, any value.">;
 
-    f32 ParticleCountOrRate; // Burst count, or particles per second in continuous mode.
-    f32 SpawnRadius; // Unused in Point mode, which uses radius 0.01 (NX).
-    f32 SpawnRadiusRandomness; // Fraction of the radius sampled inward from the surface.
-    u16 Lifetime;
-    u16 Reserved2E; // Unknown: no endian conversion or game use established.
-    f32 LifetimeRandomness; // Lifetime *= 1 + random(0, value).
-    f32 InitialSpeed;
-    f32 InitialSpeedRandomness; // InitialSpeed *= 1 + random(0, value).
-    f32 EmissionAngle1; // Cone half-angle in radians; unused outside Cone direction mode (NX).
-    f32 EmissionAngle2; // Second cone half-angle; unused outside Cone direction mode (NX).
-    f32 EmissionAngle1Randomness; // Expands Angle1 by (1 + value); unused outside Cone mode (NX).
-    f32 EmissionAngle2Randomness; // Expands Angle2 by (1 + value); unused outside Cone mode (NX).
-    f32 FadeIn; // Fraction of particle lifetime.
-    f32 FadeOut; // Fraction of particle lifetime.
-    f32 ForceMultiplier; // Response to force fields.
-    f32 ForceRandomness; // Added to ForceMultiplier as random(0, value).
+    f32 ParticleCountOrRate <comment="Burst: number of particles. Continuous: particles per second.">;
+    f32 SpawnRadius <comment="Circle, sphere or tube radius, multiplied by the bone scale. 0 counts as 1 for circle and sphere. Ignored by Point.">;
+    f32 SpawnRadiusRandomness <comment="0 = only on the edge of the shape, 1 = anywhere from the center to the edge.">;
+    u16 Lifetime <comment="How long a particle lives, in ControlRate updates (30 = 1 second). 0 creates no particles.">;
+    u16 Unused2E <format=hex, comment="Unused: never read. Leftover memory, any value.">;
+    f32 LifetimeRandomness <comment="Extra lifetime: Lifetime x (1 + random 0..value). 0.5 = up to 50 percent longer.">;
+    f32 InitialSpeed <comment="Starting speed in units per ControlRate update, multiplied by the bone scale.">;
+    f32 InitialSpeedRandomness <comment="Extra speed: InitialSpeed x (1 + random 0..value). 0.5 = up to 50 percent faster.">;
+    f32 EmissionAngle1 <comment="Cone only: largest random tilt to either side around its X axis, in radians (0.3927 = 22.5 degrees). 0 = straight.">;
+    f32 EmissionAngle2 <comment="Cone only: largest random tilt to either side around its Z axis, in radians (0.3927 = 22.5 degrees). 0 = straight.">;
+    f32 EmissionAngle1Randomness <comment="Cone only: widens EmissionAngle1 by this fraction, angle x (1 + value). Not random.">;
+    f32 EmissionAngle2Randomness <comment="Cone only: widens EmissionAngle2 by this fraction, angle x (1 + value). Not random.">;
+    f32 FadeIn <comment="Part of the lifetime spent fading in, 0 to 1. 0 = fully visible at birth.">;
+    f32 FadeOut <comment="Part of the lifetime at the end spent fading out, 0 to 1. 0 = disappears suddenly.">;
+    f32 ForceMultiplier <comment="How strongly force fields act on the particle. 0 = not at all, 1 = full strength.">;
+    f32 ForceRandomness <comment="Random amount from 0 to this value, added to ForceMultiplier for each particle.">;
 
-    struct TVector3 StartScale;
-    struct TVector3 RandomScale;
-    struct TVector3 MiddleScale;
-    struct TVector3 EndScale;
-    f32 ScaleInterpolationPoint; // Middle key position within lifetime, 0..1.
+    struct TVector3 StartScale <comment="Size at birth (X, Y, Z), multiplied by the bone scale. Billboards use X and Y only.">;
+    struct TVector3 RandomScale <comment="Random extra size: each scale x (1 + random 0..value). One random number for X, Y, Z unless GeneratorFlags has bit 0x01.">;
+    struct TVector3 MiddleScale <comment="Size at ScaleInterpolationPoint. Ignored when that point is 0.">;
+    struct TVector3 EndScale <comment="Size at the end of life. Ignored when ScaleInterpolationPoint is 0.">;
+    f32 ScaleInterpolationPoint <comment="When MiddleScale is reached, 0 to 1 of the lifetime. 0 = the size never changes and stays at StartScale.">;
 
-    struct TParticleColor StartColor;
-    struct TParticleColor MiddleColor;
-    struct TParticleColor EndColor;
-    f32 ColorInterpolationPoint; // Middle key position within lifetime, 0..1.
-    u32 FieldC4 <format=hex>; // Unknown: no confirmed game use; preserve raw value.
-    u32 FieldC8 <format=hex>; // Unknown: no confirmed game use; preserve raw value.
-    u32 FieldCC <format=hex>; // Unknown: no confirmed game use; preserve raw value.
-} TParticleManager <optimize=false>;
+    struct TParticleColor StartColor <comment="Color at birth. Skipped when ColorInterpolationPoint is 0.">;
+    struct TParticleColor MiddleColor <comment="Color at ColorInterpolationPoint. It is the birth color when that point is 0.">;
+    struct TParticleColor EndColor <comment="Color at the end of life.">;
+    f32 ColorInterpolationPoint <comment="When MiddleColor is reached, 0 to 1 of the lifetime. 0 = starts at MiddleColor and goes to EndColor.">;
+    u32 UnusedC4 <format=hex, comment="Unused: never read. Leftover memory of the export tool, any value.">;
+    u32 UnusedC8 <format=hex, comment="Unused: never read. Leftover memory of the export tool, any value.">;
+    u32 UnusedCC <format=hex, comment="Unused: never read. Leftover memory of the export tool, any value.">;
+} TParticleManager <optimize=false, read=ReadTParticleManager>;
 
 typedef struct(u32 currentPageStart)
 {
-    local u32 pageStart = currentPageStart;
+    local u32 pageStart <hidden=true> = currentPageStart;
 
     u32 EffectChunkIndex
-        <read=ReadTXfbinChunkIndexU32(this, parentof(this).pageStart)>;
-    u32 ParticleEntryIndex;
-    u8 Reserved08[8]; // Unknown use: expanded into runtime/cache slots; not confirmed unused.
-    u32 Field10 <format=hex>; // Replaced on reference resolution: cached chunk pointer for EffectChunkIndex.
-    u32 Field14 <format=hex>; // Unknown use: expanded runtime slot; not an established effect control.
-    enum TDrawFlags DrawFlags; // Used by sprite types 3/4; unnamed bits may also be used by the renderer.
-    enum TResourceType ResourceType;
-} TParticleResource <optimize=false>;
+        <read=ReadTXfbinChunkIndexU32(this, parentof(this).pageStart), comment="The clump, animation, sprite or billboard drawn for each particle. Its type must match ResourceType.">;
+    u32 ParticleEntryIndex <comment="EntryIndex of the emitter that uses it. If an emitter has several resources, each particle picks one at random.">;
+    u32 Unused08 <format=hex, comment="Unused: 0 in the file; the game stores the chunk reference here at load.">;
+    u32 Unused0C <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    u32 Unused10 <format=hex, comment="Unused: leftover pointer of the export tool. The game replaces it with the loaded chunk.">;
+    u32 Unused14 <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    TDrawFlags DrawFlags <comment=ParticleDrawFlagsComment>;
+    enum TResourceType ResourceType <comment="Chunk type of EffectChunkIndex: 1 nuccChunkClump, 2 nuccChunkAnm, 3 nuccChunkSprite, 4 nuccChunkSprite2, 5 nuccChunkBillboard. 0 = draws nothing.">;
+} TParticleResource <optimize=false, read=ReadTParticleResource>;
 
 typedef enum <s8>
 {
@@ -253,154 +298,217 @@ typedef enum <u32>
 
 typedef struct (u32 currentPageStart, u16 chunkVersion)
 {
-    local u32 pageStart = currentPageStart;
-    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart)>;
-    u32 ParticleEntryIndex;
-    u32 Field08 <format=hex>; // Replaced on load: resolved CoordChunkIndex pointer.
-    u8 Reserved0C[4]; // Unknown: copied; no confirmed game use.
-    TVector3 Direction;
-    u32 NodeEnd;
-    u32 WorldSpace;
-    u8 Reserved24[12]; // Unknown: copied; no confirmed game use.
+    local u32 pageStart <hidden=true> = currentPageStart;
+    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart), comment="Bone (nuccChunkCoord) the particles come from. It is looked up by name on the playing model.">;
+    u32 ParticleEntryIndex <comment="EntryIndex of the emitter this spawn point belongs to. With several points a random one is used per particle.">;
+    u32 Unused08 <format=hex, comment="Unused: 0 in the file; the game stores the bone reference here at load.">;
+    u32 Unused0C <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    TVector3 Direction <comment="Middle axis of the cone. Only used with DirectionType Cone and a Point, Circle or Sphere shape. 0,0,0 = +Z.">;
+    u32 NodeEnd <comment="Tube shapes: 0 = a tube runs from this point to the next one in the list, 1 = the line ends here.">;
+    u32 WorldSpace <comment="0 = Direction and the spawn shape turn with the bone, 1 = they use world axes. The position follows the bone either way.">;
+    u8 Unused24[12] <comment="Unused: copied but never read. Almost always 0.">;
     if (chunkVersion > 0x77)
     {
-        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart)>;
-        u32 Field34 <format=hex>; // Replaced on load when ClumpChunkIndex != -1: clump reference pointer.
+        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart), comment="Model (nuccChunkClump) the bone belongs to. -1 = search by bone name only.">;
+        u32 Unused34 <format=hex, comment="Unused: 0 in the file; the game stores the clump reference here at load.">;
     }
-} TParticlePosition <optimize=false>;
+} TParticlePosition <optimize=false, read=ReadTParticlePosition>;
 
 typedef struct (u32 currentPageStart, u16 chunkVersion)
 {
-    local u32 pageStart = currentPageStart;
-    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart)>;
-    u32 ParticleEntryIndex;
-    u32 Field08 <format=hex>; // Replaced on load: resolved CoordChunkIndex pointer.
-    u8 Reserved0C[4]; // Unknown: copied; no confirmed game use.
-    TVector3 Direction;
-    u32 NodeEnd; // Unused in traced NX/S4 force calculation; inherited position field.
-    u32 WorldSpace; // Unused in traced NX/S4 force calculation; DirectionSpace is used instead.
-    u8 Reserved24[12]; // Unknown: copied; no confirmed game use.
-    TForceType CalcType;
-    enum TSpace DirectionSpace;
-    enum TRadiusMode UseRadius; // Enables the radius limit and falloff.
-    u8 Reserved33 <format=hex>; // Unknown: no use found in traced NX/S4 force methods.
-    enum TForceScope ForceScope;
-    f32 Radius; // Unused when UseRadius is Unlimited (NX/S4).
-    TForceFalloff Falloff; // Unused when UseRadius is Unlimited or CalcType is Speed (NX/S4).
-    f32 Strength;
-    f32 StrengthAdjustment; // Strength *= 1 + value; no random sampling.
-    u8 Reserved48[8]; // Unknown: copied; no use found in traced NX/S4 force methods.
-    TVector3 RotationScale; // XYZ increments for Rotate/Scale; unused by other force modes (NX/S4).
-    f32 Field5C; // Unused by all seven traced NX/S4 force modes; copied fourth component.
+    local u32 pageStart <hidden=true> = currentPageStart;
+    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart), comment="Bone (nuccChunkCoord) at the center of the force field. It is looked up by name on the playing model.">;
+    u32 ParticleEntryIndex <comment="EntryIndex of the emitter that owns this force field.">;
+    u32 Unused08 <format=hex, comment="Unused: 0 in the file; the game stores the bone reference here at load.">;
+    u32 Unused0C <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    TVector3 Direction <comment="Push direction for Move and Accelerate, turning axis for Orbit. Its length does not matter. 0,0,0 = +Z of the world, even in LocalSpace.">;
+    u32 NodeEnd <comment="Unused by force fields (layout shared with spawn points). 1 in every stock file.">;
+    u32 WorldSpace <comment="Unused by force fields: DirectionSpace is used instead. 1 in every stock file.">;
+    u8 Unused24[12] <comment="Unused: copied but never read. 0 in every stock file.">;
+    TForceType CalcType <comment="Orbit: circle the bone. Speed: faster/slower. Radial: pull in. Move: shift. Rotate: spin. Scale: resize. Accelerate: push.">;
+    enum TSpace DirectionSpace <comment="LocalSpace: Direction turns with the bone. WorldSpace: Direction uses world axes.">;
+    enum TRadiusMode UseRadius <comment="WithinRadius: only particles closer than Radius are affected and Falloff applies. Unlimited: all of them, at full strength.">;
+    u8 Unused33 <format=hex, comment="Unused: never read. Leftover memory, any value.">;
+    enum TForceScope ForceScope <comment="Who is affected: 1 own emitter, 100 whole effect, 10000 (hex) everything; widest wins. 0 = nobody. Must match ForceFieldMask.">;
+    f32 Radius <comment="Reach of the force from the bone. Only used with WithinRadius. Multiplied by the bone scale in LocalSpace (if Direction is not 0,0,0).">;
+    TForceFalloff Falloff <comment="With WithinRadius. Constant: same everywhere. InwardFalloff: strongest at the center. OutwardFalloff: strongest at the edge. Speed ignores it.">;
+    f32 Strength <comment="Force per update, times ForceMultiplier. Negative reverses it. Orbit: radians. Radial: positive pulls in, negative pushes out.">;
+    f32 StrengthAdjustment <comment="Fixed boost: Strength x (1 + value). Not random. 0 = none.">;
+    u8 Unused48[8] <comment="Unused: never read. Leftover memory, any value.">;
+    TVector3 RotationScale <comment="Rotate: radians added per axis each update. Scale: added to the size factor per axis. Multiplied by Strength. Others ignore it.">;
+    f32 Unused5C <comment="Unused: loaded but no force type reads it. 0 in every stock file.">;
     if (chunkVersion > 0x77)
     {
-        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart)>;
-        u32 Field64 <format=hex>; // Replaced on load when ClumpChunkIndex != -1: clump reference pointer.
-        u8 Reserved68[8]; // Unused by NX/S4 loader: record tail is not copied into runtime data.
+        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(this).pageStart), comment="Model (nuccChunkClump) the bone belongs to. -1 = search by bone name only.">;
+        u32 Unused64 <format=hex, comment="Unused: 0 in the file; the game stores the clump reference here at load.">;
+        u8 Unused68[8] <comment="Unused: the game skips these bytes. 0 in every stock file.">;
     }
-} TParticleForceField <optimize=false>;
+} TParticleForceField <optimize=false, read=ReadTParticleForceField>;
 
 typedef struct
 {
-    u32 ValueCount;
-    u32 Values[ValueCount] <read=ReadTParticleTimelineValue, optimize=false>; // Bits 28/29 have no confirmed use; other bits control time and state.
+    u32 ValueCount <comment="Number of events that follow.">;
+    u32 Values[ValueCount] <read=ReadTParticleTimelineValue, optimize=false, comment="In time order. Low 28 bits: milliseconds into the animation. +0x80000000 start emitting, +0x40000000 stop and remove, neither = stop.">;
     if (((4 + ValueCount * 4) % 8) != 0)
     {
-        u8 Alignment[4]; // Unused by game: alignment padding.
+        u8 Alignment[4] <comment="Unused: padding to 8 bytes.">;
     }
-} TParticleTimeline <optimize=false>;
+} TParticleTimeline <optimize=false, read=ReadTParticleTimeline>;
 
 typedef struct
 {
-    TVector3 Position;
-    TVector2 UV0;
-    TVector2 UV1; // Unused when the first vertex UV1.U is FLT_MAX; the second UV stream is omitted.
-    TParticleColor Color;
+    TVector3 Position <comment="Position of the vertex in the billboard's own space.">;
+    TVector2 UV0 <comment="Texture position (U, V).">;
+    TVector2 UV1 <comment="Second texture position. 3.4e38 in the first vertex = no second set. A few files hold inf there, which the game does not test for.">;
+    TParticleCutoutColor Color <comment="Color of the vertex.">;
 } TParticleCutoutVertex;
 
 typedef struct(int64 dataEnd)
 {
     Assert(dataEnd - FTell() >= 12, "Truncated particle cutout frame header");
-    u32 VertexCount;
+    u32 VertexCount <comment="Number of vertices. 0 when the shape is taken from another frame.">;
     Assert(VertexCount <= (dataEnd - FTell() - 8) / 44, "Particle cutout vertices exceed block size");
     if (VertexCount > 0)
-        TParticleCutoutVertex Vertices[VertexCount] <optimize=false>;
-    u32 IndexCount;
+        TParticleCutoutVertex Vertices[VertexCount] <optimize=false, comment="Outline mesh drawn instead of the plain billboard square.">;
+    u32 IndexCount <comment="Number of vertex indices.">;
     Assert(IndexCount <= (dataEnd - FTell() - 4) / 2, "Particle cutout indices exceed block size");
     if (IndexCount > 0)
-        u16 Indices[IndexCount];
-    s32 FrameIndex; // -1 = own geometry; otherwise references another frame.
-} TParticleCutoutFrame <optimize=false>;
+        u16 Indices[IndexCount] <comment="Vertex numbers. Probably one triangle strip; repeated numbers join its parts.">;
+    s32 FrameIndex <comment="-1 = uses the vertices above. Otherwise reuse the shape of that earlier frame (0-based).">;
+} TParticleCutoutFrame <optimize=false, read=ReadTParticleCutoutFrame>;
 
 typedef struct(int64 dataEnd)
 {
     Assert(dataEnd - FTell() >= 4, "Truncated particle cutout entry");
-    u32 FrameCount;
+    u32 FrameCount <comment="Number of shapes, probably one per texture animation frame. 0 = this resource has no cutout.">;
     Assert(FrameCount <= (dataEnd - FTell()) / 12, "Particle cutout frame count exceeds block size");
     if (FrameCount > 0)
-        TParticleCutoutFrame Frames(dataEnd)[FrameCount] <optimize=false>;
-} TParticleCutoutEntry <optimize=false>;
+        TParticleCutoutFrame Frames(dataEnd)[FrameCount] <optimize=false, comment="Shapes of this resource.">;
+} TParticleCutoutEntry <optimize=false, read=ReadTParticleCutoutEntry>;
 
 typedef struct(int64 dataEnd)
 {
     Assert(dataEnd - FTell() >= 4, "Truncated particle cutout array");
-    u32 EntryCount;
+    u32 EntryCount <comment="One entry per resource, in the same order as ParticleResources.">;
     Assert(EntryCount <= (dataEnd - FTell()) / 4, "Particle cutout entry count exceeds block size");
     if (EntryCount > 0)
-        TParticleCutoutEntry Entries(dataEnd)[EntryCount] <optimize=false>;
+        TParticleCutoutEntry Entries(dataEnd)[EntryCount] <optimize=false, comment="Entry N belongs to ParticleResource N. Only billboard resources of emitters with Cutout set have shapes.">;
     if (FTell() < dataEnd)
-        u8 UnparsedTail[dataEnd - FTell()]; // Unknown extension bytes; not confirmed unused by the game.
+        u8 UnparsedTail[dataEnd - FTell()] <comment="Unknown: bytes after the last cutout entry. Never present in the stock files checked.">;
 } TParticleCutoutData <optimize=false>;
+
+string ReadTParticleHeader(TParticleHeader& value)
+{
+    local string str;
+    SPrintf(str, "%u entries, size %u", value.EntryCount, value.SectionSize);
+    return str;
+}
+
+string ReadTParticleManager(TParticleManager& value)
+{
+    local string str;
+    SPrintf(str, "Emitter %u | %s %.1f | %s | life %u", value.EntryIndex, EnumToString(value.AllocationMode),
+        value.ParticleCountOrRate, EnumToString(value.SpawnType), value.Lifetime);
+    return str;
+}
+
+string ReadTParticleResource(TParticleResource& value)
+{
+    local string str;
+    SPrintf(str, "Emitter %u | %s", value.ParticleEntryIndex,
+        ReadTXfbinChunkIndexU32(value.EffectChunkIndex, value.pageStart));
+    return str;
+}
+
+string ReadTParticlePosition(TParticlePosition& value)
+{
+    local string str;
+    SPrintf(str, "Emitter %u | %s", value.ParticleEntryIndex,
+        ReadTXfbinChunkIndexS32(value.CoordChunkIndex, value.pageStart));
+    return str;
+}
+
+string ReadTParticleForceField(TParticleForceField& value)
+{
+    local string str;
+    SPrintf(str, "Emitter %u | %s %.3f | %s", value.ParticleEntryIndex, EnumToString(value.CalcType), value.Strength,
+        ReadTXfbinChunkIndexS32(value.CoordChunkIndex, value.pageStart));
+    return str;
+}
+
+string ReadTParticleTimeline(TParticleTimeline& value)
+{
+    local string str;
+    SPrintf(str, "%u events", value.ValueCount);
+    return str;
+}
+
+string ReadTParticleCutoutFrame(TParticleCutoutFrame& value)
+{
+    local string str;
+    if (value.FrameIndex >= 0)
+        SPrintf(str, "Same shape as frame %d", value.FrameIndex);
+    else
+        SPrintf(str, "%u vertices, %u indices", value.VertexCount, value.IndexCount);
+    return str;
+}
+
+string ReadTParticleCutoutEntry(TParticleCutoutEntry& value)
+{
+    local string str;
+    SPrintf(str, "%u frames", value.FrameCount);
+    return str;
+}
 
 typedef struct
 {
-    local int i;
-    local int j;
-    local int HasExtendedParticleData = 0;
-    local u32 pageStart = parentof(parentof(this)).pageStart;
-    local u16 chunkVersion = parentof(this).Version;
+    local int i <hidden=true>;
+    local int j <hidden=true>;
+    local int HasExtendedParticleData <hidden=true> = 0;
+    local u32 pageStart <hidden=true> = parentof(parentof(this)).pageStart;
+    local u16 chunkVersion <hidden=true> = parentof(this).Version;
 
-    struct TParticleHeader ParticleHeaders[5];
+    struct TParticleHeader ParticleHeaders[5] <comment="Section sizes, in order: 0 emitters, 1 resources, 2 spawn points, 3 force fields, 4 timelines.">;
 
     struct
     {
         for (i = 0; i < ParticleHeaders[0].EntryCount; i++)
         {
-            struct TParticleManager ParticleManager(pageStart);
+            struct TParticleManager ParticleManager(pageStart) <comment="One emitter.">;
         }
-    } ParticleManagers <optimize=false>;
+    } ParticleManagers <optimize=false, comment="The emitters: how many particles, how long they live, their size, color and movement.">;
 
     struct
     {
         for (i = 0; i < ParticleHeaders[1].EntryCount; i++)
         {
-            struct TParticleResource ParticleResource(pageStart);
+            struct TParticleResource ParticleResource(pageStart) <comment="One thing to draw, and the emitter that uses it.">;
         }
-    } ParticleResources <optimize=false>;
+    } ParticleResources <optimize=false, comment="What each particle looks like: model, animation, sprite or billboard.">;
 
     struct
     {
         for (i = 0; i < ParticleHeaders[2].EntryCount; i++)
         {
-            struct TParticlePosition ParticlePosition(pageStart, chunkVersion);
+            struct TParticlePosition ParticlePosition(pageStart, chunkVersion) <comment="One spawn point, and the emitter that uses it.">;
         }
-    } ParticlePositions <optimize=false>;
+    } ParticlePositions <optimize=false, comment="Spawn points: the bones the particles come from.">;
 
     struct
     {
         for (i = 0; i < ParticleHeaders[3].EntryCount; i++)
         {
-            struct TParticleForceField ParticleForceField(pageStart, chunkVersion);
+            struct TParticleForceField ParticleForceField(pageStart, chunkVersion) <comment="One force field, and the emitter that owns it.">;
         }
-    } ParticleForceFields <optimize=false>;
+    } ParticleForceFields <optimize=false, comment="Forces that push, spin or resize living particles.">;
 
     struct
     {
         for (i = 0; i < ParticleHeaders[4].EntryCount; i++)
         {
-            struct TParticleTimeline ParticleTimeline;
+            struct TParticleTimeline ParticleTimeline <comment="Start and stop times of the emitter with the same number.">;
         }
-    } ParticleTimelines <optimize=false>;
+    } ParticleTimelines <optimize=false, comment="When each emitter starts and stops. Timeline N belongs to emitter N by order.">;
 
     if (chunkVersion >= 0x7B)
     {
@@ -417,11 +525,13 @@ typedef struct
             }
         }
     }
-    if (HasExtendedParticleData != 0)
+    // Some Storm 4 v0x7B records contain nonzero legacy values at +0x1E but
+    // end after the five ordinary sections. A real Connections cutout block
+    // always starts with an eight-byte size word.
+    if (HasExtendedParticleData != 0 && parentof(this).payloadEnd - FTell() >= 8)
     {
-        Assert(parentof(this).payloadEnd - FTell() >= 8, "Missing particle cutout size");
-        u64 CutoutSize;
+        u64 CutoutSize <comment="Bytes of CutoutData, without this number.">;
         Assert(CutoutSize <= parentof(this).payloadEnd - FTell(), "Particle cutout block exceeds chunk size");
-        TParticleCutoutData CutoutData(FTell() + CutoutSize);
+        TParticleCutoutData CutoutData(FTell() + CutoutSize) <comment="Connections only: meshes drawn instead of the billboard square. Probably made to skip the empty parts of the texture.">;
     }
 } TNuccParticle <optimize=false>;

@@ -10,6 +10,11 @@
 #define NUCC_CHUNK_BINARY_BT
 
 // Preserve include order: some binary templates share declarations.
+// Shared helpers first: 010 Editor resolves includes from the main template.
+#include "nuccChunkBinaries/binaryCommon.bt"
+#include "nuccChunkBinaries/motionEventInfo.bt"
+#include "nuccChunkBinaries/soundEventType.bt"
+#include "nuccChunkBinaries/ccAdjustParamNames.bt"
 #include "nuccChunkBinaries/pairSpSkillCombinationParam.bt"
 #include "nuccChunkBinaries/prmParam.bt"
 #include "nuccChunkBinaries/acc.bin.bt"
@@ -36,6 +41,7 @@
 #include "nuccChunkBinaries/DictionaryCharacterParam.bt"
 #include "nuccChunkBinaries/DlcInfoParam.bt"
 #include "nuccChunkBinaries/duelPlayerParam.bt"
+#include "nuccChunkBinaries/duelPlayerParamOld.bt"
 #include "nuccChunkBinaries/ev.bt"
 #include "nuccChunkBinaries/ev_spl.bt"
 #include "nuccChunkBinaries/finalSpSkillCutIn.bt"
@@ -59,6 +65,296 @@
 #include "nuccChunkBinaries/specialChatParam.bt"
 #include "nuccChunkBinaries/spTypesupport.bt"
 #include "nuccChunkBinaries/voiceParam.bt"
+#include "nuccChunkBinaries/afterAttachObject.bt"
+#include "nuccChunkBinaries/anmofs.bt"
+#include "nuccChunkBinaries/battleParam.bt"
+#include "nuccChunkBinaries/binaryXml.bt"
+#include "nuccChunkBinaries/ccAdjustParam.bt"
+#include "nuccChunkBinaries/characode.bt"
+#include "nuccChunkBinaries/cmnparam.bt"
+#include "nuccChunkBinaries/commandListParamS4.bt"
+#include "nuccChunkBinaries/commandListParamConnections.bt"
+#include "nuccChunkBinaries/damageprm.bt"
+#include "nuccChunkBinaries/effectprm.bt"
+#include "nuccChunkBinaries/fcurve.bt"
+#include "nuccChunkBinaries/stageSnd.bt"
+#include "nuccChunkBinaries/NinjaCardSkinParamOld.bt"
+#include "nuccChunkBinaries/OugiFinishParamOld.bt"
+#include "nuccChunkBinaries/accessoryParamOld.bt"
+#include "nuccChunkBinaries/battleParamOld.bt"
+#include "nuccChunkBinaries/commandListParamOld.bt"
+#include "nuccChunkBinaries/cpuActionParamOld.bt"
+#include "nuccChunkBinaries/cpuPlayerParamOld.bt"
+#include "nuccChunkBinaries/dropItemInfoOld.bt"
+#include "nuccChunkBinaries/duelSettingParamOld.bt"
+#include "nuccChunkBinaries/exchangeItemInfoOld.bt"
+#include "nuccChunkBinaries/finalSpSkillCutInOld.bt"
+#include "nuccChunkBinaries/gpCharInfoOld.bt"
+#include "nuccChunkBinaries/gp_stage_infoOld.bt"
+#include "nuccChunkBinaries/gp_world_infoOld.bt"
+#include "nuccChunkBinaries/itemCustomizeParamOld.bt"
+#include "nuccChunkBinaries/itemInfoOld.bt"
+#include "nuccChunkBinaries/leagueParamOld.bt"
+#include "nuccChunkBinaries/logParamOld.bt"
+#include "nuccChunkBinaries/musicParamOld.bt"
+#include "nuccChunkBinaries/nickNameParamOld.bt"
+#include "nuccChunkBinaries/ninjaInfoCardsParamOld.bt"
+#include "nuccChunkBinaries/openConditionParamOld.bt"
+#include "nuccChunkBinaries/playerSettingParamOld.bt"
+#include "nuccChunkBinaries/resultGradeParamOld.bt"
+#include "nuccChunkBinaries/shopItemParamOld.bt"
+#include "nuccChunkBinaries/situationVoiceOld.bt"
+#include "nuccChunkBinaries/situationVoiceNSROld.bt"
+#include "nuccChunkBinaries/subEventParamOld.bt"
+#include "nuccChunkBinaries/survivalParamOld.bt"
+#include "nuccChunkBinaries/tutorialBookParamOld.bt"
+#include "nuccChunkBinaries/tutorialPageParamOld.bt"
+#include "nuccChunkBinaries/ultimateJutsuParamOld.bt"
+#include "nuccChunkBinaries/unlockCharaTotalOld.bt"
+#include "nuccChunkBinaries/unlockCharaParamOld.bt"
+#include "nuccChunkBinaries/unlockCharaParamNSROld.bt"
+#include "nuccChunkBinaries/voiceParamOld.bt"
+#include "nuccChunkBinaries/NetLoginBonusParamOld.bt"
+#include "nuccChunkBinaries/WorldMapCurrentAreaParamOld.bt"
+#include "nuccChunkBinaries/WorldMapObjectiveParamOld.bt"
+#include "nuccChunkBinaries/WorldMapParamOld.bt"
+#include "nuccChunkBinaries/advDemoParamOld.bt"
+#include "nuccChunkBinaries/advSupportParamOld.bt"
+#include "nuccChunkBinaries/chakuraCharaParamOld.bt"
+#include "nuccChunkBinaries/frogStoneParamOld.bt"
+#include "nuccChunkBinaries/stoneParamOld.bt"
+#include "nuccChunkBinaries/gpGimmickInfoOld.bt"
+#include "nuccChunkBinaries/gpScriptParamOld.bt"
+#include "nuccChunkBinaries/gpScriptParamLuaOld.bt"
+#include "nuccChunkBinaries/iconfontParamOld.bt"
+#include "nuccChunkBinaries/letterParamOld.bt"
+#include "nuccChunkBinaries/liveTalkParamOld.bt"
+#include "nuccChunkBinaries/mobLooksInfoOld.bt"
+#include "nuccChunkBinaries/mobInfoOld.bt"
+#include "nuccChunkBinaries/gimmickInfoOld.bt"
+#include "nuccChunkBinaries/subEventOld.bt"
+#include "nuccChunkBinaries/subEventSpOld.bt"
+#include "nuccChunkBinaries/mainEventOld.bt"
+#include "nuccChunkBinaries/netItemParamOld.bt"
+#include "nuccChunkBinaries/netRankParamOld.bt"
+#include "nuccChunkBinaries/netRankPointOld.bt"
+#include "nuccChunkBinaries/teamBonusGrpInfoOld.bt"
+#include "nuccChunkBinaries/teamBonusGrpParamOld.bt"
+#include "nuccChunkBinaries/teamBonusInfoOld.bt"
+#include "nuccChunkBinaries/kagebunshinDmyOld.bt"
+#include "nuccChunkBinaries/kagebunshinLvRecOld.bt"
+#include "nuccChunkBinaries/kagebunshinWinPerRecOld.bt"
+#include "nuccChunkBinaries/ffEntryTeamParamOld.bt"
+#include "nuccChunkBinaries/fightingFestivalGimmickLoadParamOld.bt"
+#include "nuccChunkBinaries/fightingFestivalGimmickParamOld.bt"
+#include "nuccChunkBinaries/fightingFestivalGimmickRailParamOld.bt"
+#include "nuccChunkBinaries/fightingFestivalRailParamOld.bt"
+#include "nuccChunkBinaries/gpBattleStageOld.bt"
+#include "nuccChunkBinaries/gpBattleWorldOld.bt"
+#include "nuccChunkBinaries/conditionprmOld.bt"
+#include "nuccChunkBinaries/damageprmOld.bt"
+#include "nuccChunkBinaries/effectprmOld.bt"
+#include "nuccChunkBinaries/awakeAuraOld.bt"
+#include "nuccChunkBinaries/afterAttachObjectOld.bt"
+#include "nuccChunkBinaries/lipSync.bt"
+#include "nuccChunkBinaries/ACChunkList.bt"
+#include "nuccChunkBinaries/AdjustBpCalculator.bt"
+#include "nuccChunkBinaries/AdjustRankPointOffset.bt"
+#include "nuccChunkBinaries/RankPointOffset.bt"
+#include "nuccChunkBinaries/RankPoint.bt"
+#include "nuccChunkBinaries/RankTable.bt"
+#include "nuccChunkBinaries/advBrtEpisodeDemoParam.bt"
+#include "nuccChunkBinaries/advBrtEpisodeParam.bt"
+#include "nuccChunkBinaries/advEpisodeBoardParam.bt"
+#include "nuccChunkBinaries/advFlagExamEventMsg.bt"
+#include "nuccChunkBinaries/advFlagExamJammingInfo.bt"
+#include "nuccChunkBinaries/advFlagExamPlacement.bt"
+#include "nuccChunkBinaries/advFlagExamRadio.bt"
+#include "nuccChunkBinaries/advFlagExamResultItem.bt"
+#include "nuccChunkBinaries/advLetterParam.bt"
+#include "nuccChunkBinaries/advLooksExtraOptionParam.bt"
+#include "nuccChunkBinaries/advMemoryParam.bt"
+#include "nuccChunkBinaries/AdvObjective.bt"
+#include "nuccChunkBinaries/AdvSubEventObjective.bt"
+#include "nuccChunkBinaries/advPastEnemy.bt"
+#include "nuccChunkBinaries/advPastModel.bt"
+#include "nuccChunkBinaries/advProgress.bt"
+#include "nuccChunkBinaries/advQuizParam.bt"
+#include "nuccChunkBinaries/advR2BTodo.bt"
+#include "nuccChunkBinaries/advToDo.bt"
+#include "nuccChunkBinaries/advStageAreaChangePointParam.bt"
+#include "nuccChunkBinaries/advStageAreaChangePointParamR2B.bt"
+#include "nuccChunkBinaries/advStageAreaParam.bt"
+#include "nuccChunkBinaries/advStageStartPoint.bt"
+#include "nuccChunkBinaries/advStaStageParam.bt"
+#include "nuccChunkBinaries/advStoryBoardParam.bt"
+#include "nuccChunkBinaries/advStoryBoardRouteParam.bt"
+#include "nuccChunkBinaries/advStoryBoardSubEpisodeParam.bt"
+#include "nuccChunkBinaries/advSuddenEventParam.bt"
+#include "nuccChunkBinaries/advSuddenEventQuizParam.bt"
+#include "nuccChunkBinaries/advSuddenEventRewardCollection.bt"
+#include "nuccChunkBinaries/advSuddenEventRewardParam.bt"
+#include "nuccChunkBinaries/advSupportInterestPointParam.bt"
+#include "nuccChunkBinaries/advTournamentCPU.bt"
+#include "nuccChunkBinaries/advTournamentParam.bt"
+#include "nuccChunkBinaries/advUiMapNameParam.bt"
+#include "nuccChunkBinaries/advVirtualRealityReward.bt"
+#include "nuccChunkBinaries/animeSongBgmParam.bt"
+#include "nuccChunkBinaries/gpBattleStage.bt"
+#include "nuccChunkBinaries/gpBattleWorld.bt"
+#include "nuccChunkBinaries/bossActionParam.bt"
+#include "nuccChunkBinaries/boss0302DummySpeedParam.bt"
+#include "nuccChunkBinaries/Boss0602BKMSLinkParam.bt"
+#include "nuccChunkBinaries/boss0602BKSRLinkParam.bt"
+#include "nuccChunkBinaries/Boss0602LinkSelectParam.bt"
+#include "nuccChunkBinaries/chatTemplateParam.bt"
+#include "nuccChunkBinaries/comboPrm.bt"
+#include "nuccChunkBinaries/COMMON_ADD_CONTENTS.bt"
+#include "nuccChunkBinaries/cumulativeAchievement.bt"
+#include "nuccChunkBinaries/DictionaryReleaseConditionParam.bt"
+#include "nuccChunkBinaries/DictionarySkillParam.bt"
+#include "nuccChunkBinaries/dlcNotifyNoCollectionParam.bt"
+#include "nuccChunkBinaries/dropItemInfo.bt"
+#include "nuccChunkBinaries/dropPattern.bt"
+#include "nuccChunkBinaries/duelSettingParam.bt"
+#include "nuccChunkBinaries/enemyBattleInfo.bt"
+#include "nuccChunkBinaries/episodeMovieParam.bt"
+#include "nuccChunkBinaries/exchangeItemInfo.bt"
+#include "nuccChunkBinaries/eventPeriodSettingParam.bt"
+#include "nuccChunkBinaries/gktMotChangeFrameParam.bt"
+#include "nuccChunkBinaries/jygMotChangeFrameParam.bt"
+#include "nuccChunkBinaries/krlMotChangeFrameParam.bt"
+#include "nuccChunkBinaries/ktyMotChangeFrameParam.bt"
+#include "nuccChunkBinaries/jydAttackParam.bt"
+#include "nuccChunkBinaries/gp_stage_info.bt"
+#include "nuccChunkBinaries/gp_world_info.bt"
+#include "nuccChunkBinaries/gpCharInfo.bt"
+#include "nuccChunkBinaries/leagueParam.bt"
+#include "nuccChunkBinaries/LimitJumpParam.bt"
+#include "nuccChunkBinaries/MapFacilityParam.bt"
+#include "nuccChunkBinaries/masteryActionParam.bt"
+#include "nuccChunkBinaries/masteryBonusParam.bt"
+#include "nuccChunkBinaries/masteryChallengeParam.bt"
+#include "nuccChunkBinaries/masteryLevelParam.bt"
+#include "nuccChunkBinaries/masteryPointParam.bt"
+#include "nuccChunkBinaries/masteryRankBonusParam.bt"
+#include "nuccChunkBinaries/missionParam.bt"
+#include "nuccChunkBinaries/missionRankParam.bt"
+#include "nuccChunkBinaries/mobLoiteringRootParam.bt"
+#include "nuccChunkBinaries/mobLooksListParam.bt"
+#include "nuccChunkBinaries/mobLooksParam.bt"
+#include "nuccChunkBinaries/mobPlacementParam.bt"
+#include "nuccChunkBinaries/moveMobAreaNum.bt"
+#include "nuccChunkBinaries/movieCastIntroTelopParam.bt"
+#include "nuccChunkBinaries/movieFadeParam.bt"
+#include "nuccChunkBinaries/movieFreePosTelopParam.bt"
+#include "nuccChunkBinaries/movieGraphicTextParam.bt"
+#include "nuccChunkBinaries/movieMiddleParam.bt"
+#include "nuccChunkBinaries/movieStaffRollParam.bt"
+#include "nuccChunkBinaries/movieTitleUiParam.bt"
+#include "nuccChunkBinaries/movieVoiceActorTelopParam.bt"
+#include "nuccChunkBinaries/NetCardImageParam.bt"
+#include "nuccChunkBinaries/NetCardNameParam.bt"
+#include "nuccChunkBinaries/NetCardSkinParam.bt"
+#include "nuccChunkBinaries/NetCardTitleParam.bt"
+#include "nuccChunkBinaries/NetCardVoiceParam.bt"
+#include "nuccChunkBinaries/netEventCharaSelectParam.bt"
+#include "nuccChunkBinaries/netEventParam.bt"
+#include "nuccChunkBinaries/netEventRewardIdListParam.bt"
+#include "nuccChunkBinaries/networkCampaignEvent.bt"
+#include "nuccChunkBinaries/networkChallengeParam.bt"
+#include "nuccChunkBinaries/networkDisconnectPenaltyParam.bt"
+#include "nuccChunkBinaries/networkFesDoublingParam.bt"
+#include "nuccChunkBinaries/networkFesEventParam.bt"
+#include "nuccChunkBinaries/networkFesParam.bt"
+#include "nuccChunkBinaries/networkFesRankMileParam.bt"
+#include "nuccChunkBinaries/networkFesRewardParam.bt"
+#include "nuccChunkBinaries/networkFesTargetBonusParam.bt"
+#include "nuccChunkBinaries/networkFesTargetBuffParam.bt"
+#include "nuccChunkBinaries/networkFesTargetMatchBattleRank.bt"
+#include "nuccChunkBinaries/networkFesTargetMileParam.bt"
+#include "nuccChunkBinaries/networkFesTargetParam.bt"
+#include "nuccChunkBinaries/prohibitedSubstringParam.bt"
+#include "nuccChunkBinaries/whitelistSubstringParam.bt"
+#include "nuccChunkBinaries/resultGradeParam.bt"
+#include "nuccChunkBinaries/rewardMastery.bt"
+#include "nuccChunkBinaries/rewordItem.bt"
+#include "nuccChunkBinaries/secretFactorParam.bt"
+#include "nuccChunkBinaries/shopItemParam.bt"
+#include "nuccChunkBinaries/specialChallengeParam.bt"
+#include "nuccChunkBinaries/specialChat.bt"
+#include "nuccChunkBinaries/staFadeParam.bt"
+#include "nuccChunkBinaries/staffRollTextParam.bt"
+#include "nuccChunkBinaries/staParam.bt"
+#include "nuccChunkBinaries/stParam.bt"
+#include "nuccChunkBinaries/subEventParam.bt"
+#include "nuccChunkBinaries/subEventPlacementParam.bt"
+#include "nuccChunkBinaries/supportSkillRecoverySpeedParam.bt"
+#include "nuccChunkBinaries/uniqueCharaCode.bt"
+#include "nuccChunkBinaries/unlockCharaParamNSR.bt"
+#include "nuccChunkBinaries/unionParam.bt"
+#include "nuccChunkBinaries/updateInfoParam.bt"
+#include "nuccChunkBinaries/weeklyChallengeParam.bt"
+#include "nuccChunkBinaries/tutorialPageParam.bt"
+#include "nuccChunkBinaries/paperDemoStory.bt"
+#include "nuccChunkBinaries/paperDemoSub.bt"
+#include "nuccChunkBinaries/openConditionParam.bt"
+#include "nuccChunkBinaries/episodeParam.bt"
+#include "nuccChunkBinaries/stampSheet.bt"
+#include "nuccChunkBinaries/TrainingParam.bt"
+#include "nuccChunkBinaries/tutorialBookParam.bt"
+#include "nuccChunkBinaries/ultimateJutsuParam.bt"
+#include "nuccChunkBinaries/accessory.bt"
+#include "nuccChunkBinaries/chronologyBossBattleParam.bt"
+#include "nuccChunkBinaries/chronologyEventParam.bt"
+#include "nuccChunkBinaries/chronologyFreeBattleParam.bt"
+#include "nuccChunkBinaries/chronologyOutLineParam.bt"
+#include "nuccChunkBinaries/chronologyParam.bt"
+#include "nuccChunkBinaries/chronologySecretFactorParam.bt"
+#include "nuccChunkBinaries/conquestListParam.bt"
+#include "nuccChunkBinaries/decisionParam.bt"
+#include "nuccChunkBinaries/fellowParam.bt"
+#include "nuccChunkBinaries/figureItemParam.bt"
+#include "nuccChunkBinaries/figureParam.bt"
+#include "nuccChunkBinaries/itemEffectParam.bt"
+#include "nuccChunkBinaries/MapGuideParam.bt"
+#include "nuccChunkBinaries/MapNameParam.bt"
+#include "nuccChunkBinaries/missionObjectiveParam.bt"
+#include "nuccChunkBinaries/objectiveParam.bt"
+#include "nuccChunkBinaries/tournamentParam.bt"
+#include "nuccChunkBinaries/uiLayoutParam.bt"
+#include "nuccChunkBinaries/missionParamStorm3.bt"
+#include "nuccChunkBinaries/mapFacilityParamStorm3.bt"
+#include "nuccChunkBinaries/missionParamConnections.bt"
+#include "nuccChunkBinaries/gimmick.bt"
+#include "nuccChunkBinaries/ptParam.bt"
+#include "nuccChunkBinaries/stageFilter.bt"
+#include "nuccChunkBinaries/soundNameList.bt"
+#include "nuccChunkBinaries/separam.bt"
+#include "nuccChunkBinaries/dodgeSlot.bt"
+#include "nuccChunkBinaries/flagprm.bt"
+#include "nuccChunkBinaries/CharacterTalkType.bt"
+#include "nuccChunkBinaries/adjustParam.bt"
+#include "nuccChunkBinaries/staffRollData.bt"
+#include "nuccChunkBinaries/motionEvent.bt"
+#include "nuccChunkBinaries/pairCharacterPrm.bt"
+#include "nuccChunkBinaries/navTriangle.bt"
+#include "nuccChunkBinaries/navMesh.bt"
+#include "nuccChunkBinaries/stageInfoStorm3.bt"
+#include "nuccChunkBinaries/stageInfo32.bt"
+#include "nuccChunkBinaries/EvoCustomParam.bt"
+#include "nuccChunkBinaries/EvoUnlockItemParam.bt"
+#include "nuccChunkBinaries/hugeAwakeComboCameraParam.bt"
+#include "nuccChunkBinaries/meDecalParam.bt"
+#include "nuccChunkBinaries/messageInfo.bt"
+#include "nuccChunkBinaries/player_icon.bt"
+#include "nuccChunkBinaries/playerDecalSetting.bt"
+#include "nuccChunkBinaries/situationVoice.bt"
+#include "nuccChunkBinaries/skillCustomizeParam.bt"
+#include "nuccChunkBinaries/spSkillCustomizeParam.bt"
+#include "nuccChunkBinaries/supportActionParam.bt"
+#include "nuccChunkBinaries/survivalParam.bt"
+#include "nuccChunkBinaries/unlockCharaTotal.bt"
 
 // Case-sensitive suffix matching; an empty suffix matches every name.
 bool BinaryEndsWith(string name, string suffix)
@@ -83,13 +379,316 @@ bool BinaryIsCharacterParam(string name)
         || BinaryEndsWith(name, "prm_boss01")
         || BinaryEndsWith(name, "prm_boss02")
         || BinaryEndsWith(name, "prm_boss03")
-        || BinaryEndsWith(name, "prm_boss04");
+        || BinaryEndsWith(name, "prm_boss04")
+        || BinaryEndsWith(name, "prm_mot")
+        || BinaryEndsWith(name, "prm_motcmn")
+        || BinaryEndsWith(name, "prm_bts");
+}
+
+// <characode>_anmofs.xfbin chunks have no fixed name: normally it is
+// "<animation>_<opponent>", the two names stored in the payload. Some stock chunks
+// store another opponent or animation number, or leave both names empty, so those
+// are recognised by the opponent suffix and the 36-byte row size.
+bool BinaryIsAnmOffset(string name, int64 payload, uint32 size)
+{
+    local int len = Strlen(name);
+    local string anim;
+    if (size < 0x5C) return false;
+    anim = ReadString(payload + 4, 64);
+    if (Strlen(anim) > 0 && Strcmp(name, anim + "_" + ReadString(payload + 0x44, 16)) == 0) return true;
+    if (len < 10 || (size - 0x5C) % 36 != 0) return false;
+    if (size == 0x5C && name[len - 5] == '_') return true; // header only, no rows
+    if (Strlen(anim) == 0) return name[len - 5] == '_' && ReadUByte(payload + 0x44) == 0;
+    return Strncmp(name, anim, 4) == 0;
+}
+
+// XML text after the size word, with or without a UTF-8 byte order mark.
+bool BinaryIsXml(int64 payload, uint32 size)
+{
+    if (size < 9) return false;
+    if (ReadUByte(payload + 4) == 0xEF && ReadUByte(payload + 5) == 0xBB && ReadUByte(payload + 6) == 0xBF)
+        payload += 3;
+    return ReadUByte(payload + 4) == '<' && (ReadUByte(payload + 5) == '?' || ReadUByte(payload + 5) == '!');
+}
+
+// Entry count of a versioned table, whatever byte order is active.
+uint32 ReadBinaryCount(int64 pos)
+{
+    return ReadUByte(pos) | ((uint32)ReadUByte(pos + 1) << 8)
+        | ((uint32)ReadUByte(pos + 2) << 16) | ((uint32)ReadUByte(pos + 3) << 24);
 }
 
 // Keep each parsed node directly under BinaryStructure in the results tree.
+// Tables from before Storm 4 that have a template (xxxOld.bt).
+int BinaryOldTemplate(string name, int64 pos, uint32 size)
+{
+    local int64 count;
+    if (size < 16) return 0;
+    switch (name)
+    {
+        case "NinjaCardSkinParam":
+            return OldTableFits(pos, size, 0x1C, 0);
+        case "OugiFinishParam":
+            return OldTableFits(pos, size, 0x38, 0);
+        case "accessoryParam":
+            return OldTableFits(pos, size, 0x64, 0);
+        case "battleParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x130, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x128, 0));
+        case "commandListParam":
+            return OldTableFits(pos, size, 0x2C, 0);
+        case "cpuActionParam":
+        case "cpuActionParam_le":
+            return OldTableFits(pos, size, 0x2C, 0);
+        case "cpuPlayerParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x70, 8)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x8C, 8));
+        case "dropItemInfo":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "duelSettingParam":
+            return OldTableFits(pos, size, 0x10, 0);
+        case "exchangeItemInfo":
+            return OldTableFits(pos, size, 0x18, 0);
+        case "finalSpSkillCutIn":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x100, 8)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x158, 12));
+        case "gpCharInfo":
+            return OldTableFits(pos, size, 0x30, 0);
+        case "gp_stage_info":
+            return OldTableFits(pos, size, 0x4C, 0);
+        case "gp_world_info":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "itemCustomizeParam":
+            return OldTableFits(pos, size, 0x38, 0);
+        case "itemInfo":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x44, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x4C, 0));
+        case "leagueParam":
+            return OldTableFits(pos, size, 0x68, 8);
+        case "logParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x28, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x34, 0));
+        case "musicParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x18, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x24, 0));
+        case "nickNameParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x38, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x4C, 0));
+        case "ninjaInfoCardsParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x20, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x2C, 0));
+        case "openConditionParam":
+            return OldTableFits(pos, size, 0xC, 8);
+        case "playerSettingParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x3C, 12)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x54, 12));
+        case "resultGradeParam":
+            return OldTableFits(pos, size, 0x24, 0);
+        case "shopItemParam":
+            return OldTableFits(pos, size, 0x24, 0);
+        case "situationVoice":
+            return OldTableFits(pos, size, 0x24, 20);
+        case "situationVoiceNSR":
+            return OldTableFits(pos, size, 0x2C, 28);
+        case "subEventParam":
+            return OldTableFits(pos, size, 0x74, 0);
+        case "survivalParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x4C, 4)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x50, 4));
+        case "tutorialBookParam":
+            return OldTableFits(pos, size, 0x34, 0);
+        case "tutorialPageParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x1C, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x18, 0));
+        case "ultimateJutsuParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x20, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x34, 0));
+        case "unlockCharaTotal":
+            return OldTableFits(pos, size, 0x8, -1) || OldTableFits(pos, size, 0xC, -1);
+        case "unlockCharaParam":
+            return OldTableFits(pos, size, 0x28, 16);
+        case "unlockCharaParamNSR":
+            return OldTableFits(pos, size, 0x1C, 12);
+        case "voiceParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x20, 0)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x2C, 0));
+        case "NetLoginBonusParam":
+            return OldTableFits(pos, size, 0xC, 4);
+        case "WorldMapCurrentAreaParam":
+            return OldTableFits(pos, size, 0x8, 0);
+        case "WorldMapObjectiveParam":
+            return OldTableFits(pos, size, 0xC, -1);
+        case "WorldMapParam":
+            return OldTableFits(pos, size, 0x10, 4);
+        case "advDemoParam":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "advSupportParam":
+            return OldTableFits(pos, size, 0x14, -1);
+        case "chakuraCharaParam":
+            return OldTableFits(pos, size, 0x18, 12);
+        case "frogStoneParam":
+            return OldTableFits(pos, size, 0x8, 0);
+        case "stoneParam":
+            return OldTableFits(pos, size, 0x10, 4);
+        case "gpGimmickInfo":
+            return OldTableFits(pos, size, 0x2C, 0);
+        case "gpScriptParam":
+            return OldTableFits(pos, size, 0x8, 0);
+        case "gpScriptParamLua":
+            return OldTableFits(pos, size, 0x8, 0);
+        case "iconfontParam":
+            return OldTableFits(pos, size, 0x18, 0);
+        case "letterParam":
+            return OldTableFits(pos, size, 0x24, 12);
+        case "liveTalkParam":
+            return OldTableFits(pos, size, 0x20, 8);
+        case "mobLooksInfo":
+            return OldTableFits(pos, size, 0x2C, 0);
+        case "mobInfo":
+            return OldTableFits(pos, size, 0xC, 4096);
+        case "gimmickInfo":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "subEvent":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "subEventSp":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "mainEvent":
+            return (PlacementSize(pos) == 0xE8 && OldTableFits(pos, size, 0xC, 4096)) || (PlacementSize(pos) == 0x108 && OldTableFits(pos, size, 0xC, 4096));
+        case "netItemParam":
+            return OldTableFits(pos, size, 0xC, 0);
+        case "netRankParam":
+            return (ReadUByte(pos + 4) == 0 && OldTableFits(pos, size, 0x18, 4)) || (ReadUByte(pos + 4) != 0 && OldTableFits(pos, size, 0x20, 4));
+        case "netRankPoint":
+            return OldTableFits(pos, size, 0x1C, -1);
+        case "teamBonusGrpInfo":
+            return OldTableFits(pos, size, 0x54, -1) || OldTableFits(pos, size, 0x7C, -1);
+        case "teamBonusGrpParam":
+            return OldTableFits(pos, size, 0x1C, 4);
+        case "teamBonusInfo":
+            return OldTableFits(pos, size, 0x1C, -1);
+        case "kagebunshinDmy":
+            return OldTableFits(pos, size, 0x5C, 0);
+        case "kagebunshinLvRec":
+            return OldTableFits(pos, size, 0x40, -1);
+        case "kagebunshinWinPerRec":
+            return OldTableFits(pos, size, 0x1C, -1);
+        case "ffEntryTeamParam":
+            return OldTableFits(pos, size, 0x1C, -1);
+        case "fightingFestivalGimmickLoadParam":
+            return OldTableFits(pos, size, 0x2C, 4);
+        case "fightingFestivalGimmickParam":
+            return OldTableFits(pos, size, 0x198, -1);
+        case "fightingFestivalGimmickRailParam":
+            return OldTableFits(pos, size, 0x58, -1);
+        case "fightingFestivalRailParam":
+            return OldTableFits(pos, size, 0x48, 8);
+        case "boss01_gp_a_stage2":
+        case "boss01_gp_a_stage3":
+        case "boss01_gp_b_stage2":
+        case "boss01_gp_b_stage3":
+        case "boss01_gp_stage1":
+        case "boss04_gp_a_stage1":
+        case "boss04_gp_a_stage2":
+        case "boss04_gp_a_stage3":
+        case "boss04_gp_b_stage1":
+        case "boss07_gp_stage1":
+        case "gp00_stage1":
+        case "gp03_stage1":
+        case "gp03_stage2":
+        case "gp03_stage3":
+        case "gp06_stage1":
+        case "gp14_stage1":
+        case "gp15_stage1":
+        case "pri99_stage1":
+            return OldTableFits(pos, size, 0x2C, 0);
+        case "boss01_gp_world":
+        case "boss01_gp_world_a":
+        case "boss01_gp_world_b":
+        case "boss04_gp_world":
+        case "boss07_gp_world":
+        case "gp00_world":
+        case "gp03_world":
+        case "gp06_world":
+        case "gp14_world":
+        case "gp15_world":
+        case "pri99_world":
+            return OldTableFits(pos, size, 0x4, 0);
+        case "conditionprm":
+            count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536;
+            return size - 4 >= count * 0xB8 && size - 4 < count * 0xB8 + 64;
+        case "damageprm":
+            count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536;
+            return size - 4 >= count * 0x90 && size - 4 < count * 0x90 + 1024;
+        case "effectprm":
+            count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536;
+            return size - 4 >= count * 0x48 && size - 4 < count * 0x48 + 64;
+        case "awakeAura":
+            count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536;
+            return size - 4 >= count * 0x10C && size - 4 < count * 0x10C + 64;
+        case "afterAttachObject":
+            count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536;
+            return size - 4 >= count * 0x144 && size - 4 < count * 0x144 + 64;
+    }
+    return 0;
+}
+
+// 1 when a chunk with a known name uses a layout from before Storm 4 that has no template.
+int BinaryIsOldLayout(string name, int64 pos, uint32 size)
+{
+    local int64 count;
+    local int64 used;
+    if (size < 12) return 0;
+    // Fixed-size records after a count.
+    if (name == "effectprm" || name == "conditionprm" || name == "damageprm" || name == "awakeAura" || name == "afterAttachObject")
+    {
+        count = ReadUByte(pos + 4) + ReadUByte(pos + 5) * (int64)256 + ReadUByte(pos + 6) * (int64)65536 + ReadUByte(pos + 7) * (int64)16777216;
+        used = (int64)size - 4;
+        if (count == 0) return 0;
+        if (name == "effectprm") return used < count * 136;
+        if (name == "conditionprm") return used < count * 176 || used >= count * 180 + 16;
+        if (name == "damageprm") return used < count * 160 || used >= count * 164 + 16;
+        return used >= count * 260; // text stored inside the records
+    }
+    // Tables: templates that read 32-bit pointers accept these headers.
+    switch (name)
+    {
+        case "MapFacilityParam":
+        case "MapGuideParam":
+        case "MapNameParam":
+        case "StageInfo":
+        case "accessory":
+        case "advStageInfo":
+        case "chronologyBossBattleParam":
+        case "chronologyEventParam":
+        case "chronologyFreeBattleParam":
+        case "chronologyOutLineParam":
+        case "chronologyParam":
+        case "chronologySecretFactorParam":
+        case "conquestListParam":
+        case "decisionParam":
+        case "fellowParam":
+        case "figureItemParam":
+        case "figureParam":
+        case "gimmick":
+        case "itemEffectParam":
+        case "mission00":
+        case "mission01":
+        case "missionObjectiveParam":
+        case "missionParam":
+        case "objectiveParam":
+        case "ptParam":
+        case "stageInfo":
+        case "stage_info":
+        case "telop_op00":
+        case "tournamentParam":
+            return 0;
+    }
+    if (ReadUByte(pos + 4) == 0 && ReadUByte(pos + 5) == 0 && ReadUByte(pos + 6) == 3) return 1; // big-endian version
+    if (size < 16) return 0;
+    // The pointer to the table is 4 (32-bit) instead of 8 (64-bit).
+    if (ReadUByte(pos + 13) != 0 || ReadUByte(pos + 14) != 0) return 0;
+    return ReadUByte(pos + 12) + ReadUByte(pos + 15) == 4 && ReadUByte(pos + 6) + ReadUByte(pos + 7) == 0
+           && ReadUByte(pos + 5) == 3;
+}
+
 typedef struct
 {
-    switch (chunkName)
+    // Storm 2, Generations, Storm 3 and Revolution reuse many of these names for older
+    // layouts. Unsupported ones are shown as Data, so the rest of the file still opens.
+    local string BinaryKind <hidden=true> = chunkName;
+    if (BinaryIsOldLayout(chunkName, FTell(), Size)) 
+    {
+        BinaryKind = "";
+        if (BinaryOldTemplate(chunkName, FTell(), Size)) BinaryKind = "old:" + chunkName;
+    }
+    switch (BinaryKind)
     {
         case "pairSpSkillCombinationParam":
             struct pairSpSkillCombinationParam TeamOugiIndex;
@@ -110,6 +709,7 @@ typedef struct
         case "accessoryParam":
             struct accessoryParam AccessoryParam;
             break;
+        case "appearanceAnm":
         case "ApperenceAnm":
             struct ApperenceAnm ApperenceAnmData;
             break;
@@ -160,6 +760,7 @@ typedef struct
         case "cpu_strength.bin":
             struct cpu_strength CpuStrengthData;
             break;
+        case "damageeff":
         case "damageeff.bin":
             struct damageeff_bin DamageEffectData;
             break;
@@ -189,6 +790,7 @@ typedef struct
             struct itemCustomizeParam ItemCustomizeData;
             break;
         case "iteminfo":
+        case "itemInfo":
             struct iteminfo ItemInfoData;
             break;
         case "logParam":
@@ -196,7 +798,16 @@ typedef struct
             break;
         case "stageInfo":
         case "StageInfo":
-            TStageInfo StageInfo(FTell() + Size);
+        case "advStageInfo":
+        case "stage_info":
+            if (Size >= 20 && ReadBinaryCount(FTell() + 4) == 1010 && ReadBinaryCount(FTell() + 12) == 4)
+                struct stageInfo32 StageInfo32Data; // 32-bit Windows build
+            else if (Size >= 20 && ReadBinaryCount(FTell() + 4) == 1010)
+                TStageInfo StageInfo(FTell() + Size);
+            else if (Size >= 20 && S3StageKnown(FTell())) // big-endian, Storm 2 to Revolution
+                struct stageInfoStorm3 StageInfoStorm3Data;
+            else
+                uchar Data[Size];
             break;
         case "musicParam":
             struct musicParam MusicData;
@@ -208,6 +819,7 @@ typedef struct
             struct nickNameParam NickNameData;
             break;
         case "NinjaCardsSkinParam":
+        case "NinjaCardSkinParam":
             struct NinjaCardsSkinParam NinjaCardsSkinData;
             break;
         case "ninjaInfoCardsParam":
@@ -217,7 +829,7 @@ typedef struct
             struct optionParam OptionData;
             break;
         case "OugiFinishParam":
-            struct OugiFinishParam OugiFinishData;
+            OugiFinishParam OugiFinishData(FTell() + Size);
             break;
         case "playerDoubleEffectParam":
             struct playerDoubleEffectParam PlayerDoubleEffectData;
@@ -229,6 +841,7 @@ typedef struct
             struct privateCamera PrivateCameraData;
             break;
         case "SkillIndexParam":
+        case "skillIndexSettingParam":
             struct SkillIndexParam SkillIndexData;
             break;
         case "SoundEvent":
@@ -238,10 +851,934 @@ typedef struct
             struct specialChatParam SpecialChatData;
             break;
         case "spTypesupport":
+        case "spTypeSupportParam":
             struct spTypesupport SpTypeSupportData;
             break;
         case "voiceParam":
             struct voiceParam VoiceData;
+            break;
+        case "afterAttachObject":
+            struct afterAttachObject AfterAttachObjectData;
+            break;
+        case "battleParam":
+            struct battleParam BattleParamData;
+            break;
+        case "characode":
+            struct characode CharacodeData;
+            break;
+        case "damageprm":
+            struct damageprm DamageprmData;
+            break;
+        case "effectprm":
+            struct effectprm EffectprmData;
+            break;
+        case "EvoCustomParam":
+            struct EvoCustomParam EvoCustomParamData;
+            break;
+        case "EvoUnlockItemParam":
+            struct EvoUnlockItemParam EvoUnlockItemParamData;
+            break;
+        case "hugeAwakeComboCameraParam":
+            struct hugeAwakeComboCameraParam HugeAwakeComboCameraParamData;
+            break;
+        case "meDecalParam":
+            struct meDecalParam MeDecalParamData;
+            break;
+        case "messageInfo":
+            struct messageInfo MessageInfoData;
+            break;
+        case "pair_spl_snd":
+            struct pair_spl_snd Pair_spl_sndData;
+            break;
+        case "player_snd":
+            struct player_snd Player_sndData;
+            break;
+        case "player_icon":
+            struct player_icon Player_iconData;
+            break;
+        case "situationVoice":
+            struct situationVoice SituationVoiceData;
+            break;
+        case "skillCustomizeParam":
+            struct skillCustomizeParam SkillCustomizeParamData;
+            break;
+        case "spSkillCustomizeParam":
+            struct spSkillCustomizeParam SpSkillCustomizeParamData;
+            break;
+        case "supportActionParam":
+            struct supportActionParam SupportActionParamData;
+            break;
+        case "survivalParam":
+            struct survivalParam SurvivalParamData;
+            break;
+        case "unlockCharaTotal":
+            struct unlockCharaTotal UnlockCharaTotalData;
+            break;
+        case "ccAdjustParamAT_Data":
+        case "ccAdjustParamPG_Data":
+            struct ccAdjustParam CcAdjustParamData;
+            break;
+        case "commandListParam":
+        case "commandListNsa":
+            LittleEndian();
+            // Storm 4 stores hashes, Connections stores text pointers.
+            if (BinStrideFits(FTell() + 20, ReadBinaryCount(FTell() + 8), 0x68, 0, FTell() + Size))
+                struct commandListParamConnections CommandListData;
+            else
+                struct commandListParamS4 CommandListData;
+            break;
+        case "ACChunkList":
+            struct ACChunkList ACChunkListData;
+            break;
+        case "AdjustBpCalculator":
+            struct AdjustBpCalculator AdjustBpCalculatorData;
+            break;
+        case "AdjustRankPointOffset":
+            struct AdjustRankPointOffset AdjustRankPointOffsetData;
+            break;
+        case "RankPointOffset":
+            struct RankPointOffset RankPointOffsetData;
+            break;
+        case "RankPoint":
+            struct RankPoint RankPointData;
+            break;
+        case "RankTable":
+            struct RankTable RankTableData;
+            break;
+        case "advBrtEpisodeDemoParam":
+            struct advBrtEpisodeDemoParam AdvBrtEpisodeDemoParamData;
+            break;
+        case "advBrtEpisodeParam":
+            struct advBrtEpisodeParam AdvBrtEpisodeParamData;
+            break;
+        case "advEpisodeBoardParam":
+            struct advEpisodeBoardParam AdvEpisodeBoardParamData;
+            break;
+        case "advFlagExamEventMsg":
+            struct advFlagExamEventMsg AdvFlagExamEventMsgData;
+            break;
+        case "advFlagExamJammingInfo":
+            struct advFlagExamJammingInfo AdvFlagExamJammingInfoData;
+            break;
+        case "advFlagExamPlacement":
+            struct advFlagExamPlacement AdvFlagExamPlacementData;
+            break;
+        case "advFlagExamRadio":
+            struct advFlagExamRadio AdvFlagExamRadioData;
+            break;
+        case "advFlagExamResultItem":
+            struct advFlagExamResultItem AdvFlagExamResultItemData;
+            break;
+        case "advLetterParam":
+            struct advLetterParam AdvLetterParamData;
+            break;
+        case "advLooksExtraOptionParam":
+            struct advLooksExtraOptionParam AdvLooksExtraOptionParamData;
+            break;
+        case "advMemoryParam":
+            struct advMemoryParam AdvMemoryParamData;
+            break;
+        case "AdvObjective":
+            struct AdvObjective AdvObjectiveData;
+            break;
+        case "AdvSubEventObjective":
+            struct AdvSubEventObjective AdvSubEventObjectiveData;
+            break;
+        case "advPastEnemy":
+            struct advPastEnemy AdvPastEnemyData;
+            break;
+        case "advPastModel":
+            struct advPastModel AdvPastModelData;
+            break;
+        case "advProgress":
+            struct advProgress AdvProgressData;
+            break;
+        case "advQuizParam":
+            struct advQuizParam AdvQuizParamData;
+            break;
+        case "advR2BTodo":
+            struct advR2BTodo AdvR2BTodoData;
+            break;
+        case "advToDo":
+            struct advToDo AdvToDoData;
+            break;
+        case "advStageAreaChangePointParam":
+            struct advStageAreaChangePointParam AdvStageAreaChangePointParamData;
+            break;
+        case "advStageAreaChangePointParamR2B":
+            struct advStageAreaChangePointParamR2B AdvStageAreaChangePointParamR2BData;
+            break;
+        case "advStageAreaParam":
+        case "advStageAreaParamR2B":
+            struct advStageAreaParam AdvStageAreaParamData;
+            break;
+        case "advStageStartPoint":
+        case "advStageStartPointR2B":
+            struct advStageStartPoint AdvStageStartPointData;
+            break;
+        case "advStaStageParam":
+            struct advStaStageParam AdvStaStageParamData;
+            break;
+        case "advStoryBoardParam":
+            struct advStoryBoardParam AdvStoryBoardParamData;
+            break;
+        case "advStoryBoardRouteParam":
+            struct advStoryBoardRouteParam AdvStoryBoardRouteParamData;
+            break;
+        case "advStoryBoardSubEpisodeParam":
+            struct advStoryBoardSubEpisodeParam AdvStoryBoardSubEpisodeParamData;
+            break;
+        case "advSuddenEventParam":
+            struct advSuddenEventParam AdvSuddenEventParamData;
+            break;
+        case "advSuddenEventQuizParam":
+            struct advSuddenEventQuizParam AdvSuddenEventQuizParamData;
+            break;
+        case "advSuddenEventRewardCollection":
+        case "advSuddenEventRewardCollR2B":
+            struct advSuddenEventRewardCollection AdvSuddenEventRewardCollectionData;
+            break;
+        case "advSuddenEventRewardParam":
+        case "advSuddenEventRewardParamR2B":
+            struct advSuddenEventRewardParam AdvSuddenEventRewardParamData;
+            break;
+        case "advSupportInterestPointParam":
+            struct advSupportInterestPointParam AdvSupportInterestPointParamData;
+            break;
+        case "advTournamentCPU":
+            struct advTournamentCPU AdvTournamentCPUData;
+            break;
+        case "advTournamentParam":
+            struct advTournamentParam AdvTournamentParamData;
+            break;
+        case "advUiMapNameParam":
+            struct advUiMapNameParam AdvUiMapNameParamData;
+            break;
+        case "advVirtualRealityReward":
+            struct advVirtualRealityReward AdvVirtualRealityRewardData;
+            break;
+        case "animeSongBgmParam":
+            struct animeSongBgmParam AnimeSongBgmParamData;
+            break;
+        case "b02a01_stage":
+        case "b02c01_stage":
+        case "b02c02_stage":
+        case "b04p01_stage_a":
+        case "b04p01_stage_b":
+        case "b04p01_stage_c":
+        case "b04p01_stage_d":
+        case "b09p02_stage":
+        case "b09p02_stage_in":
+        case "b09p02_stage_out":
+        case "gp00_stage":
+        case "retry_stage":
+        case "retry_stage_b02c2":
+            struct gpBattleStage GpBattleStageData;
+            break;
+        case "b02a01_world":
+        case "b02c01_world":
+        case "b02c02_world":
+        case "b04p01_world":
+        case "b09p02_world":
+        case "gp00_world":
+            struct gpBattleWorld GpBattleWorldData;
+            break;
+        case "boss0104Param":
+        case "boss02A01Param":
+        case "boss0301Param":
+        case "boss0502Param":
+        case "boss0503Param":
+        case "boss0602BKMSParam":
+        case "boss0602BKSRParam":
+        case "boss07B01Param":
+        case "boss1401Param":
+        case "boss2301Param":
+        case "boss2302Param":
+        case "boss2601Param":
+        case "boss2602Param":
+        case "bossMHRParam":
+            struct bossActionParam BossActionParamData;
+            break;
+        case "boss0302DummySpeedParam":
+            struct boss0302DummySpeedParam Boss0302DummySpeedParamData;
+            break;
+        case "Boss0602BKMSLinkParam":
+            struct Boss0602BKMSLinkParam Boss0602BKMSLinkParamData;
+            break;
+        case "Boss0602BKSRALinkParamNew":
+        case "Boss0602BKSRBLinkParamNew":
+        case "Boss0602BKSRCLinkParamNew":
+        case "Boss0602BKSRDLinkParamNew":
+            struct boss0602BKSRLinkParam Boss0602BKSRLinkParamData;
+            break;
+        case "Boss0602LinkSelectParam":
+            struct Boss0602LinkSelectParam Boss0602LinkSelectParamData;
+            break;
+        case "chatTemplateParam":
+            struct chatTemplateParam ChatTemplateParamData;
+            break;
+        case "comboPrm7nrn":
+            struct comboPrm ComboPrmData;
+            break;
+        case "COMMON_ADD_CONTENTS":
+            struct COMMON_ADD_CONTENTS COMMON_ADD_CONTENTSData;
+            break;
+        case "cumulativeAchievement":
+            struct cumulativeAchievement CumulativeAchievementData;
+            break;
+        case "DictionaryReleaseConditionParam":
+            struct DictionaryReleaseConditionParam DictionaryReleaseConditionParamData;
+            break;
+        case "DictionarySkillParam":
+            struct DictionarySkillParam DictionarySkillParamData;
+            break;
+        case "dlcNotifyNoCollectionParam":
+            struct dlcNotifyNoCollectionParam DlcNotifyNoCollectionParamData;
+            break;
+        case "dropItemInfo":
+            struct dropItemInfo DropItemInfoData;
+            break;
+        case "dropPattern":
+            struct dropPattern DropPatternData;
+            break;
+        case "duelSettingParam":
+            struct duelSettingParam DuelSettingParamData;
+            break;
+        case "enemyBattleInfo":
+            struct enemyBattleInfo EnemyBattleInfoData;
+            break;
+        case "episodeMovieParam":
+            struct episodeMovieParam EpisodeMovieParamData;
+            break;
+        case "exchangeItemInfo":
+            struct exchangeItemInfo ExchangeItemInfoData;
+            break;
+        case "eventPeriodSettingParam":
+            struct eventPeriodSettingParam EventPeriodSettingParamData;
+            break;
+        case "gktMotChangeFrameParam":
+            struct gktMotChangeFrameParam GktMotChangeFrameParamData;
+            break;
+        case "jygMotChangeFrameParam":
+            struct jygMotChangeFrameParam JygMotChangeFrameParamData;
+            break;
+        case "krlMotChangeFrameParam":
+            struct krlMotChangeFrameParam KrlMotChangeFrameParamData;
+            break;
+        case "ktyMotChangeFrameParam":
+            struct ktyMotChangeFrameParam KtyMotChangeFrameParamData;
+            break;
+        case "jydAttackParam":
+            struct jydAttackParam JydAttackParamData;
+            break;
+        case "gp_stage_info":
+            struct gp_stage_info Gp_stage_infoData;
+            break;
+        case "gp_world_info":
+            struct gp_world_info Gp_world_infoData;
+            break;
+        case "gpCharInfo":
+            struct gpCharInfo GpCharInfoData;
+            break;
+        case "leagueParam":
+            struct leagueParam LeagueParamData;
+            break;
+        case "LimitJumpParam":
+            struct LimitJumpParam LimitJumpParamData;
+            break;
+        case "masteryActionParam":
+            struct masteryActionParam MasteryActionParamData;
+            break;
+        case "masteryBonusParam":
+            struct masteryBonusParam MasteryBonusParamData;
+            break;
+        case "masteryChallengeParam":
+            struct masteryChallengeParam MasteryChallengeParamData;
+            break;
+        case "masteryLevelParam":
+            struct masteryLevelParam MasteryLevelParamData;
+            break;
+        case "masteryPointParam":
+            struct masteryPointParam MasteryPointParamData;
+            break;
+        case "masteryRankBonusParam":
+            struct masteryRankBonusParam MasteryRankBonusParamData;
+            break;
+        case "missionRankParam":
+            struct missionRankParam MissionRankParamData;
+            break;
+        case "mobLoiteringRootParam":
+        case "mobLoiteringRootParamR2B":
+            struct mobLoiteringRootParam MobLoiteringRootParamData;
+            break;
+        case "mobLooksListParam":
+        case "mobLooksListParamR2B":
+            struct mobLooksListParam MobLooksListParamData;
+            break;
+        case "mobLooksParam":
+            struct mobLooksParam MobLooksParamData;
+            break;
+        case "mobPlacementParam":
+            struct mobPlacementParam MobPlacementParamData;
+            break;
+        case "moveMobAreaNum":
+        case "moveMobAreaNumR2B":
+            struct moveMobAreaNum MoveMobAreaNumData;
+            break;
+        case "movieCastIntroTelopParam":
+            struct movieCastIntroTelopParam MovieCastIntroTelopParamData;
+            break;
+        case "movieFadeParam":
+            struct movieFadeParam MovieFadeParamData;
+            break;
+        case "movieFreePosTelopParam":
+            struct movieFreePosTelopParam MovieFreePosTelopParamData;
+            break;
+        case "movieGraphicTextParam":
+            struct movieGraphicTextParam MovieGraphicTextParamData;
+            break;
+        case "movieMiddleParam":
+            struct movieMiddleParam MovieMiddleParamData;
+            break;
+        case "movieStaffRollParam":
+            struct movieStaffRollParam MovieStaffRollParamData;
+            break;
+        case "movieTitleUiParam":
+            struct movieTitleUiParam MovieTitleUiParamData;
+            break;
+        case "movieVoiceActorTelopParam":
+            struct movieVoiceActorTelopParam MovieVoiceActorTelopParamData;
+            break;
+        case "NetCardImageParam":
+            struct NetCardImageParam NetCardImageParamData;
+            break;
+        case "NetCardNameParam":
+            struct NetCardNameParam NetCardNameParamData;
+            break;
+        case "NetCardSkinParam":
+            struct NetCardSkinParam NetCardSkinParamData;
+            break;
+        case "NetCardTitleParam":
+            struct NetCardTitleParam NetCardTitleParamData;
+            break;
+        case "NetCardVoiceParam":
+            struct NetCardVoiceParam NetCardVoiceParamData;
+            break;
+        case "netEventCharaSelectParam":
+            struct netEventCharaSelectParam NetEventCharaSelectParamData;
+            break;
+        case "netEventParam":
+            struct netEventParam NetEventParamData;
+            break;
+        case "netEventRewardIdListParam":
+            struct netEventRewardIdListParam NetEventRewardIdListParamData;
+            break;
+        case "networkCampaignEvent":
+            struct networkCampaignEvent NetworkCampaignEventData;
+            break;
+        case "networkChallengeParam":
+            struct networkChallengeParam NetworkChallengeParamData;
+            break;
+        case "networkDisconnectPenaltyParam":
+            struct networkDisconnectPenaltyParam NetworkDisconnectPenaltyParamData;
+            break;
+        case "networkFesDoublingParam":
+            struct networkFesDoublingParam NetworkFesDoublingParamData;
+            break;
+        case "networkFesEventParam":
+            struct networkFesEventParam NetworkFesEventParamData;
+            break;
+        case "networkFesParam":
+            struct networkFesParam NetworkFesParamData;
+            break;
+        case "networkFesRankMileParam":
+            struct networkFesRankMileParam NetworkFesRankMileParamData;
+            break;
+        case "networkFesRewardParam":
+            struct networkFesRewardParam NetworkFesRewardParamData;
+            break;
+        case "networkFesTargetBonusParam":
+            struct networkFesTargetBonusParam NetworkFesTargetBonusParamData;
+            break;
+        case "networkFesTargetBuffParam":
+            struct networkFesTargetBuffParam NetworkFesTargetBuffParamData;
+            break;
+        case "networkFesTargetMatchBattleRank":
+            struct networkFesTargetMatchBattleRank NetworkFesTargetMatchBattleRankData;
+            break;
+        case "networkFesTargetMileParam":
+            struct networkFesTargetMileParam NetworkFesTargetMileParamData;
+            break;
+        case "networkFesTargetParam":
+            struct networkFesTargetParam NetworkFesTargetParamData;
+            break;
+        case "prohibitedSubstringParam":
+            struct prohibitedSubstringParam ProhibitedSubstringParamData;
+            break;
+        case "whitelistSubstringParam":
+            struct whitelistSubstringParam WhitelistSubstringParamData;
+            break;
+        case "resultGradeParam":
+            struct resultGradeParam ResultGradeParamData;
+            break;
+        case "rewardMastery":
+            struct rewardMastery RewardMasteryData;
+            break;
+        case "rewordItem":
+            struct rewordItem RewordItemData;
+            break;
+        case "secretFactorParam":
+            struct secretFactorParam SecretFactorParamData;
+            break;
+        case "shopItemParam":
+        case "shopItemParamR2B":
+            struct shopItemParam ShopItemParamData;
+            break;
+        case "specialChallengeParam":
+            struct specialChallengeParam SpecialChallengeParamData;
+            break;
+        case "specialChat":
+            struct specialChat SpecialChatData;
+            break;
+        case "staFadeParam":
+            struct staFadeParam StaFadeParamData;
+            break;
+        case "staffRollTextParam":
+            struct staffRollTextParam StaffRollTextParamData;
+            break;
+        case "staParam":
+            struct staParam StaParamData;
+            break;
+        case "stParam":
+            struct stParam StParamData;
+            break;
+        case "subEventParam":
+            struct subEventParam SubEventParamData;
+            break;
+        case "subEventPlacementParam":
+            struct subEventPlacementParam SubEventPlacementParamData;
+            break;
+        case "supportSkillRecoverySpeedParam":
+            struct supportSkillRecoverySpeedParam SupportSkillRecoverySpeedParamData;
+            break;
+        case "uniqueCharaCode":
+            struct uniqueCharaCode UniqueCharaCodeData;
+            break;
+        case "unlockCharaParamNSR":
+            struct unlockCharaParamNSR UnlockCharaParamNSRData;
+            break;
+        case "unionParam":
+            struct unionParam UnionParamData;
+            break;
+        case "updateInfoParam":
+            struct updateInfoParam UpdateInfoParamData;
+            break;
+        case "weeklyChallengeParam":
+            struct weeklyChallengeParam WeeklyChallengeParamData;
+            break;
+        case "tutorialPageParam":
+            struct tutorialPageParam TutorialPageParamData;
+            break;
+        case "openConditionParam":
+            struct openConditionParam OpenConditionParamData;
+            break;
+        case "episodeParam":
+            struct episodeParam EpisodeParamData;
+            break;
+        case "stampSheet":
+            struct stampSheet StampSheetData;
+            break;
+        case "TrainingParam":
+            struct TrainingParam TrainingParamData;
+            break;
+        case "tutorialBookParam":
+            struct tutorialBookParam TutorialBookParamData;
+            break;
+        case "ultimateJutsuParam":
+            struct ultimateJutsuParam UltimateJutsuParamData;
+            break;
+        case "accessory":
+            struct accessory AccessoryData;
+            break;
+        case "chronologyBossBattleParam":
+            struct chronologyBossBattleParam ChronologyBossBattleParamData;
+            break;
+        case "chronologyEventParam":
+            struct chronologyEventParam ChronologyEventParamData;
+            break;
+        case "chronologyFreeBattleParam":
+            struct chronologyFreeBattleParam ChronologyFreeBattleParamData;
+            break;
+        case "chronologyOutLineParam":
+            struct chronologyOutLineParam ChronologyOutLineParamData;
+            break;
+        case "chronologyParam":
+            struct chronologyParam ChronologyParamData;
+            break;
+        case "chronologySecretFactorParam":
+            struct chronologySecretFactorParam ChronologySecretFactorParamData;
+            break;
+        case "conquestListParam":
+            struct conquestListParam ConquestListParamData;
+            break;
+        case "decisionParam":
+            struct decisionParam DecisionParamData;
+            break;
+        case "fellowParam":
+            struct fellowParam FellowParamData;
+            break;
+        case "figureItemParam":
+            struct figureItemParam FigureItemParamData;
+            break;
+        case "figureParam":
+            struct figureParam FigureParamData;
+            break;
+        case "itemEffectParam":
+            struct itemEffectParam ItemEffectParamData;
+            break;
+        case "MapGuideParam":
+            struct MapGuideParam MapGuideParamData;
+            break;
+        case "MapNameParam":
+            struct MapNameParam MapNameParamData;
+            break;
+        case "missionObjectiveParam":
+            struct missionObjectiveParam MissionObjectiveParamData;
+            break;
+        case "objectiveParam":
+            struct objectiveParam ObjectiveParamData;
+            break;
+        case "tournamentParam":
+            struct tournamentParam TournamentParamData;
+            break;
+        case "mission00":
+        case "mission01":
+        case "telop_op00":
+            struct uiLayoutParam UiLayoutParamData;
+            break;
+        case "gimmick":
+            struct gimmick GimmickData;
+            break;
+        case "ptParam":
+            struct ptParam PtParamData;
+            break;
+        case "separam":
+            struct separam SeparamData;
+            break;
+        case "1cmnprm_dgeslot":
+            struct dodgeSlot DodgeSlotData;
+            break;
+        case "flagprm":
+            struct flagprm FlagprmData;
+            break;
+        case "CharacterTalkType":
+            struct CharacterTalkType CharacterTalkTypeData;
+            break;
+        case "staffRoll":
+            struct staffRollData StaffRollDataData;
+            break;
+        case "meadv":
+        case "medemo":
+            struct motionEvent MotionEventData;
+            break;
+        case "2knn3ngt1prm":
+            struct pairCharacterPrm PairCharacterPrmData;
+            break;
+        case "ia_adjustparam":
+            struct adjustParam AdjustParamData;
+            break;
+        case "advSE":
+        case "bossSE":
+        case "btlcmn":
+        case "common":
+        case "commse0":
+        case "demoSE":
+        case "pair_spl":
+        case "playerVoice":
+        case "player_se_awa":
+        case "player_se_spl":
+        case "pupSE":
+        case "v_boss":
+            struct soundNameList SoundNameListData;
+            break;
+        case "missionParam":
+            // Connections keeps a Storm 3 file (big-endian) and a test table under the same name.
+            if (Size >= 16 && (ReadUByte(FTell() + 4) == 0 || ReadUByte(FTell() + 12) == 4) && MissionStride32(FTell(), Size) == 0)
+                uchar Data[Size];
+            else if (Size >= 16 && (ReadUByte(FTell() + 4) == 0 || ReadUByte(FTell() + 12) == 4))
+                struct missionParamStorm3 MissionParamData;
+            else if (Size >= 16 && BinStrideFits(FTell() + 20, ReadBinaryCount(FTell() + 8), 0x20, 0, FTell() + Size))
+                struct missionParamConnections MissionParamData;
+            else
+                struct missionParam MissionParamData;
+            break;
+        case "MapFacilityParam":
+            if (Size >= 16 && (ReadUByte(FTell() + 4) == 0 || ReadUByte(FTell() + 12) == 4))
+                struct mapFacilityParamStorm3 MapFacilityParamData;
+            else
+                struct MapFacilityParam MapFacilityParamData;
+            break;
+        case "old:NinjaCardSkinParam":
+            struct NinjaCardSkinParamOld NinjaCardSkinParamOldData;
+            break;
+        case "old:OugiFinishParam":
+            struct OugiFinishParamOld OugiFinishParamOldData;
+            break;
+        case "old:accessoryParam":
+            struct accessoryParamOld AccessoryParamOldData;
+            break;
+        case "old:battleParam":
+            struct battleParamOld BattleParamOldData;
+            break;
+        case "old:commandListParam":
+            struct commandListParamOld CommandListParamOldData;
+            break;
+        case "old:cpuActionParam":
+        case "old:cpuActionParam_le":
+            struct cpuActionParamOld CpuActionParamOldData;
+            break;
+        case "old:cpuPlayerParam":
+            struct cpuPlayerParamOld CpuPlayerParamOldData;
+            break;
+        case "old:dropItemInfo":
+            struct dropItemInfoOld DropItemInfoOldData;
+            break;
+        case "old:duelSettingParam":
+            struct duelSettingParamOld DuelSettingParamOldData;
+            break;
+        case "old:exchangeItemInfo":
+            struct exchangeItemInfoOld ExchangeItemInfoOldData;
+            break;
+        case "old:finalSpSkillCutIn":
+            struct finalSpSkillCutInOld FinalSpSkillCutInOldData;
+            break;
+        case "old:gpCharInfo":
+            struct gpCharInfoOld GpCharInfoOldData;
+            break;
+        case "old:gp_stage_info":
+            struct gp_stage_infoOld Gp_stage_infoOldData;
+            break;
+        case "old:gp_world_info":
+            struct gp_world_infoOld Gp_world_infoOldData;
+            break;
+        case "old:itemCustomizeParam":
+            struct itemCustomizeParamOld ItemCustomizeParamOldData;
+            break;
+        case "old:itemInfo":
+            struct itemInfoOld ItemInfoOldData;
+            break;
+        case "old:leagueParam":
+            struct leagueParamOld LeagueParamOldData;
+            break;
+        case "old:logParam":
+            struct logParamOld LogParamOldData;
+            break;
+        case "old:musicParam":
+            struct musicParamOld MusicParamOldData;
+            break;
+        case "old:nickNameParam":
+            struct nickNameParamOld NickNameParamOldData;
+            break;
+        case "old:ninjaInfoCardsParam":
+            struct ninjaInfoCardsParamOld NinjaInfoCardsParamOldData;
+            break;
+        case "old:openConditionParam":
+            struct openConditionParamOld OpenConditionParamOldData;
+            break;
+        case "old:playerSettingParam":
+            struct playerSettingParamOld PlayerSettingParamOldData;
+            break;
+        case "old:resultGradeParam":
+            struct resultGradeParamOld ResultGradeParamOldData;
+            break;
+        case "old:shopItemParam":
+            struct shopItemParamOld ShopItemParamOldData;
+            break;
+        case "old:situationVoice":
+            struct situationVoiceOld SituationVoiceOldData;
+            break;
+        case "old:situationVoiceNSR":
+            struct situationVoiceNSROld SituationVoiceNSROldData;
+            break;
+        case "old:subEventParam":
+            struct subEventParamOld SubEventParamOldData;
+            break;
+        case "old:survivalParam":
+            struct survivalParamOld SurvivalParamOldData;
+            break;
+        case "old:tutorialBookParam":
+            struct tutorialBookParamOld TutorialBookParamOldData;
+            break;
+        case "old:tutorialPageParam":
+            struct tutorialPageParamOld TutorialPageParamOldData;
+            break;
+        case "old:ultimateJutsuParam":
+            struct ultimateJutsuParamOld UltimateJutsuParamOldData;
+            break;
+        case "old:unlockCharaTotal":
+            struct unlockCharaTotalOld UnlockCharaTotalOldData;
+            break;
+        case "old:unlockCharaParam":
+            struct unlockCharaParamOld UnlockCharaParamOldData;
+            break;
+        case "old:unlockCharaParamNSR":
+            struct unlockCharaParamNSROld UnlockCharaParamNSROldData;
+            break;
+        case "old:voiceParam":
+            struct voiceParamOld VoiceParamOldData;
+            break;
+        case "old:NetLoginBonusParam":
+            struct NetLoginBonusParamOld NetLoginBonusParamOldData;
+            break;
+        case "old:WorldMapCurrentAreaParam":
+            struct WorldMapCurrentAreaParamOld WorldMapCurrentAreaParamOldData;
+            break;
+        case "old:WorldMapObjectiveParam":
+            struct WorldMapObjectiveParamOld WorldMapObjectiveParamOldData;
+            break;
+        case "old:WorldMapParam":
+            struct WorldMapParamOld WorldMapParamOldData;
+            break;
+        case "old:advDemoParam":
+            struct advDemoParamOld AdvDemoParamOldData;
+            break;
+        case "old:advSupportParam":
+            struct advSupportParamOld AdvSupportParamOldData;
+            break;
+        case "old:chakuraCharaParam":
+            struct chakuraCharaParamOld ChakuraCharaParamOldData;
+            break;
+        case "old:frogStoneParam":
+            struct frogStoneParamOld FrogStoneParamOldData;
+            break;
+        case "old:stoneParam":
+            struct stoneParamOld StoneParamOldData;
+            break;
+        case "old:gpGimmickInfo":
+            struct gpGimmickInfoOld GpGimmickInfoOldData;
+            break;
+        case "old:gpScriptParam":
+            struct gpScriptParamOld GpScriptParamOldData;
+            break;
+        case "old:gpScriptParamLua":
+            struct gpScriptParamLuaOld GpScriptParamLuaOldData;
+            break;
+        case "old:iconfontParam":
+            struct iconfontParamOld IconfontParamOldData;
+            break;
+        case "old:letterParam":
+            struct letterParamOld LetterParamOldData;
+            break;
+        case "old:liveTalkParam":
+            struct liveTalkParamOld LiveTalkParamOldData;
+            break;
+        case "old:mobLooksInfo":
+            struct mobLooksInfoOld MobLooksInfoOldData;
+            break;
+        case "old:mobInfo":
+            struct mobInfoOld MobInfoOldData;
+            break;
+        case "old:gimmickInfo":
+            struct gimmickInfoOld GimmickInfoOldData;
+            break;
+        case "old:subEvent":
+            struct subEventOld SubEventOldData;
+            break;
+        case "old:subEventSp":
+            struct subEventSpOld SubEventSpOldData;
+            break;
+        case "old:mainEvent":
+            struct mainEventOld MainEventOldData;
+            break;
+        case "old:netItemParam":
+            struct netItemParamOld NetItemParamOldData;
+            break;
+        case "old:netRankParam":
+            struct netRankParamOld NetRankParamOldData;
+            break;
+        case "old:netRankPoint":
+            struct netRankPointOld NetRankPointOldData;
+            break;
+        case "old:teamBonusGrpInfo":
+            struct teamBonusGrpInfoOld TeamBonusGrpInfoOldData;
+            break;
+        case "old:teamBonusGrpParam":
+            struct teamBonusGrpParamOld TeamBonusGrpParamOldData;
+            break;
+        case "old:teamBonusInfo":
+            struct teamBonusInfoOld TeamBonusInfoOldData;
+            break;
+        case "old:kagebunshinDmy":
+            struct kagebunshinDmyOld KagebunshinDmyOldData;
+            break;
+        case "old:kagebunshinLvRec":
+            struct kagebunshinLvRecOld KagebunshinLvRecOldData;
+            break;
+        case "old:kagebunshinWinPerRec":
+            struct kagebunshinWinPerRecOld KagebunshinWinPerRecOldData;
+            break;
+        case "old:ffEntryTeamParam":
+            struct ffEntryTeamParamOld FfEntryTeamParamOldData;
+            break;
+        case "old:fightingFestivalGimmickLoadParam":
+            struct fightingFestivalGimmickLoadParamOld FightingFestivalGimmickLoadParamOldData;
+            break;
+        case "old:fightingFestivalGimmickParam":
+            struct fightingFestivalGimmickParamOld FightingFestivalGimmickParamOldData;
+            break;
+        case "old:fightingFestivalGimmickRailParam":
+            struct fightingFestivalGimmickRailParamOld FightingFestivalGimmickRailParamOldData;
+            break;
+        case "old:fightingFestivalRailParam":
+            struct fightingFestivalRailParamOld FightingFestivalRailParamOldData;
+            break;
+        case "old:boss01_gp_a_stage2":
+        case "old:boss01_gp_a_stage3":
+        case "old:boss01_gp_b_stage2":
+        case "old:boss01_gp_b_stage3":
+        case "old:boss01_gp_stage1":
+        case "old:boss04_gp_a_stage1":
+        case "old:boss04_gp_a_stage2":
+        case "old:boss04_gp_a_stage3":
+        case "old:boss04_gp_b_stage1":
+        case "old:boss07_gp_stage1":
+        case "old:gp00_stage1":
+        case "old:gp03_stage1":
+        case "old:gp03_stage2":
+        case "old:gp03_stage3":
+        case "old:gp06_stage1":
+        case "old:gp14_stage1":
+        case "old:gp15_stage1":
+        case "old:pri99_stage1":
+            struct gpBattleStageOld GpBattleStageOldData;
+            break;
+        case "old:boss01_gp_world":
+        case "old:boss01_gp_world_a":
+        case "old:boss01_gp_world_b":
+        case "old:boss04_gp_world":
+        case "old:boss07_gp_world":
+        case "old:gp00_world":
+        case "old:gp03_world":
+        case "old:gp06_world":
+        case "old:gp14_world":
+        case "old:gp15_world":
+        case "old:pri99_world":
+            struct gpBattleWorldOld GpBattleWorldOldData;
+            break;
+        case "old:conditionprm":
+            struct conditionprmOld ConditionprmOldData;
+            break;
+        case "old:damageprm":
+            struct damageprmOld DamageprmOldData;
+            break;
+        case "old:effectprm":
+            struct effectprmOld EffectprmOldData;
+            break;
+        case "old:awakeAura":
+            struct awakeAuraOld AwakeAuraOldData;
+            break;
+        case "old:afterAttachObject":
+            struct afterAttachObjectOld AfterAttachObjectOldData;
             break;
         default:
             // Character-dependent names retain the original suffix priority.
@@ -251,7 +1788,12 @@ typedef struct
             }
             else if (BinaryEndsWith(chunkName, "prm_bas") || BinaryEndsWith(chunkName, "prm_bas.bin"))
             {
-                struct duelPlayerParam DuelPlayerData;
+                // Bytes at record +0x68: version 103 marks the older layout.
+                if (Size >= 0x288 && ReadUByte(FTell() + 0x6C) == 103 && ReadUByte(FTell() + 0x6D) == 0
+                    && ReadUByte(FTell() + 0x6E) == 0 && ReadUByte(FTell() + 0x6F) == 0)
+                    struct duelPlayerParamOld DuelPlayerOldData;
+                else
+                    struct duelPlayerParam DuelPlayerData;
             }
             else if (BinaryEndsWith(chunkName, "prm_sklslot"))
             {
@@ -273,13 +1815,74 @@ typedef struct
             {
                 struct AccesoriesSettings AccessoryBySuffix;
             }
-            else if (BinaryEndsWith(chunkName, "_atk_snd") || BinaryEndsWith(chunkName, "_cut_snd"))
+            else if (Strncmp(chunkName, "stage_", 6) == 0 && BinaryEndsWith(chunkName, "_snd") && StageSndRecordSize(FTell(), Size - 4) > 0)
+            {
+                struct stageSnd StageSndData;
+            }
+            else if (BinaryEndsWith(chunkName, "_snd"))
             {
                 struct SoundEventStruct CutsceenSounds;
             }
             else if (BinaryEndsWith(chunkName, "_ev"))
             {
                 struct BattleSoundStruct BattleSounds;
+            }
+            else if (BinaryEndsWith(chunkName, "_decalSetting"))
+            {
+                DECAL_TABLE DecalSettings;
+            }
+            else if (BinaryIsAnmOffset(chunkName, FTell(), Size))
+            {
+                struct anmofs AnimationOffset;
+            }
+            else if (Size > 12 && ReadString(FTell() + 4, 7) == "FCURVE_")
+            {
+                struct fcurve ScreenEffectCurve;
+            }
+            else if (BinaryEndsWith(chunkName, "_comboPrm"))
+            {
+                struct comboPrm ComboPrmData;
+            }
+            else if (BinaryEndsWith(chunkName, "_adjustParam"))
+            {
+                struct adjustParam AdjustParamData;
+            }
+            else if (Strncmp(chunkName, "paperDemoStory", 14) == 0 || Strncmp(chunkName, "paperDemoSubStory", 17) == 0)
+            {
+                struct paperDemoStory PaperDemoStoryData;
+            }
+            else if (Strncmp(chunkName, "paperDemoSub", 12) == 0)
+            {
+                struct paperDemoSub PaperDemoSubData;
+            }
+            else if (Strncmp(chunkName, "data_Storm4", 11) == 0)
+            {
+                struct staffRollData StaffRollData;
+            }
+            else if (Strncmp(chunkName, "nav_mesh_", 9) == 0)
+            {
+                struct navMesh NavMeshData;
+            }
+            else if (Size == 160 && ReadUByte(FTell() + 4) == 0x29 && ReadUByte(FTell() + 5) == 0xA0)
+            {
+                struct stageFilter StageFilterData;
+            }
+            else if (NavTriangleCheck(FTell() + 4, Size - 4))
+            {
+                struct navTriangle NavTriangleData;
+            }
+            else if (Size >= 72 && ReadUByte(FTell() + 4) == 0 && ReadUByte(FTell() + 6) == 3 && ReadUByte(FTell() + 7) == 0xEA
+                     && OldTableFits(FTell(), Size, 0x38, 0) && OldTableFits(FTell(), Size, 0x38, 8))
+            {
+                struct uiLayoutParam UiLayoutParamData;
+            }
+            else if (LipSyncCheck(FTell(), Size))
+            {
+                struct lipSync LipSyncData;
+            }
+            else if (BinaryIsXml(FTell(), Size))
+            {
+                struct binaryXml Xml;
             }
             else
             {

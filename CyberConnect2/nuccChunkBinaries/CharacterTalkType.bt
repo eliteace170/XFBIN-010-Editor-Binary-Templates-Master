@@ -1,0 +1,39 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: CharacterTalkType.bt
+// Purpose: CharacterTalkType: speech type letters of each character.
+//------------------------------------------------
+// The letters A, B and C are stored as numbers. Only the first 21 are used.
+#ifndef CC2_CHARACTERTALKTYPE_BT
+#define CC2_CHARACTERTALKTYPE_BT
+
+typedef struct
+{
+    char Characode[12];
+    int32 TalkType[21] <comment="65 = A, 66 = B, 67 = C, 0 = none">;
+    int32 Unused[278];
+} TCharacterTalk <read=ReadCharacterTalk>;
+string ReadCharacterTalk(TCharacterTalk &e)
+{
+    local string s;
+    SPrintf(s, "%s  %c%c%c", e.Characode, e.TalkType[0] ? e.TalkType[0] : '-', e.TalkType[7] ? e.TalkType[7] : '-', e.TalkType[20] ? e.TalkType[20] : '-');
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint32 Count;
+    if (Count > 0) TCharacterTalk Characters[Count];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} CharacterTalkType <optimize=false>;
+
+#ifndef XFBIN
+CharacterTalkType CharacterTalkTypeData;
+#endif
+
+#endif

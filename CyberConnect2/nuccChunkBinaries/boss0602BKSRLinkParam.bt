@@ -1,0 +1,87 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: boss0602BKSRLinkParam.bt
+// Purpose: boss0602BKSRLinkParam: boss 0602 action links (BKSR).
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Connections. Version 1000. Record size 0x98.
+#ifndef CC2_BOSS0602BKSRLINKPARAM_BT
+#define CC2_BOSS0602BKSRLINKPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 ActionId;
+    int32 Param_04;
+    int32 Param_08;
+    int32 Param_0C;
+    float Param_10;
+    float Param_14;
+    float Param_18;
+    int32 Param_1C;
+    int32 Param_20;
+    float Param_24;
+    float Param_28;
+    float Param_2C;
+    float Param_30;
+    float Param_34;
+    float Param_38;
+    float Param_3C;
+    float Param_40;
+    int32 Unused_44[3] <comment="0 in every stock file.">;
+    float Param_50;
+    float Param_54;
+    float Param_58;
+    int32 Param_5C;
+    int32 Param_60;
+    int32 Param_64;
+    int32 Param_68;
+    int32 Param_6C;
+    int32 Param_70;
+    int32 Param_74;
+    int32 Param_78;
+    int32 Param_7C;
+    int32 Param_80;
+    int32 Unused_84 <comment="0 in every stock file.">;
+    int32 Param_88;
+    int32 Unused_8C <comment="0 in every stock file.">;
+    int32 Param_90;
+    int32 Unused_94 <comment="0 in every stock file.">;
+} TBoss0602BKSRLinkParam <read=Read_TBoss0602BKSRLinkParam, optimize=false>;
+
+string Read_TBoss0602BKSRLinkParam(TBoss0602BKSRLinkParam &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %d", e.ActionId, e.Param_04, e.Param_08);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TBoss0602BKSRLinkParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} boss0602BKSRLinkParam <optimize=false>;
+
+#ifndef XFBIN
+boss0602BKSRLinkParam Boss0602BKSRLinkParamData;
+#endif
+
+#endif

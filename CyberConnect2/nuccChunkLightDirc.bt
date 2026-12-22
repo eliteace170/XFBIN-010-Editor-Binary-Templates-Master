@@ -1,0 +1,72 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkLightDirc.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: Directional light (sun type light): color, strength and direction
+//  Category: 
+// File Mask: 
+//  ID Bytes: 
+//   History: 
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// NX nuccChunkLightDirc::Parse 0x71010DEBAC, S4 0x140A78760; 64 bytes in all versions.
+// Up to 0x75 the strength sits at 0x20; from 0x76 on it is the fourth float of the color.
+// nuccAnmCtrlLightDirc::SetKey 0x7101157F24: curve 0 = color, 1 = intensity, 2 = rotation.
+// Direction = parent rotation x this rotation x (0, 0, -1), nuccLightDirc::Calc 0x710110A138.
+// Final light = current stage light x (1 - intensity) + this light x intensity, for color and
+// direction, at most 4 lights (NX ns2::ccLightManager::GetDirectColor 0x71004D6EC0, S4 0x1408603B0).
+string ReadLightDircParent( u32& value, u32 pageStart )
+{
+    if ( value == 0 ) return "none";
+    return ReadTXfbinChunkIndexU32( value, pageStart );
+}
+
+typedef struct
+{
+    f32 R <comment="Red, 0 to 1 (a few files go slightly above 1). Starting value: animation curve 0 replaces it.">;
+    f32 G <comment="Green, 0 to 1 (a few files go slightly above 1). Starting value: animation curve 0 replaces it.">;
+    f32 B <comment="Blue, 0 to 1 (a few files go slightly above 1). Starting value: animation curve 0 replaces it.">;
+
+    local int bgcolor_lightdirc <hidden=true> = (int)((R > 1.0 ? 1.0 : R) * 0xFF)
+        + (int)((G > 1.0 ? 1.0 : G) * 0xFF) * 0x100 + (int)((B > 1.0 ? 1.0 : B) * 0xFF) * 0x10000;
+} TLightDircColor <bgcolor=bgcolor_lightdirc, read=ReadTLightDircColor>;
+
+string ReadTLightDircColor( TLightDircColor& value )
+{
+    local string str;
+    SPrintf( str, "RGB %.3f, %.3f, %.3f", value.R, value.G, value.B );
+    return str;
+}
+
+typedef struct
+{
+    u32 ParentCoordIndex <read=ReadLightDircParent(this, parentof(parentof(parentof(this))).pageStart), comment="Bone (nuccChunkCoord) the light turns with. 0 = none: it turns with the whole effect instead.">;
+    u32 Padding04[3] <format=hex, comment="Padding, never read. 0 or leftover memory of the export tool.">;
+
+    struct TLightDircColor Color <comment="Color of the light at the start; the animation replaces it.">;
+    if ( parentof(this).Version > 0x75 )
+    {
+        f32 Intensity <comment="Blend, starting value (curve 1 replaces it): 0 = keep the stage light, 1 = this light replaces it. Above 1 overdrives; 0 to 10 seen.">;
+        u32 Unused20 <format=hex, comment="Unknown: the game loads it, then throws it away for this light type. 0 in every file checked.">;
+    }
+    else
+    {
+        f32 UnusedAlpha <comment="Unused: alpha of the color, never read. 1 in the files checked.">;
+        f32 Intensity <comment="Blend, starting value (curve 1 replaces it): 0 = keep the stage light, 1 = this light replaces it.">;
+    }
+    u32 Padding24[3] <format=hex, comment="Padding, never read. 0 or leftover memory of the export tool.">;
+
+    struct TQuaternion Rotation <comment="Starting rotation, quaternion X Y Z W. Unrotated (0, 0, 0, 1) points along -Z. Animation curve 2 replaces it.">;
+} TNuccLightDirc <optimize=false, read=ReadTNuccLightDirc>;
+
+string ReadTNuccLightDirc( TNuccLightDirc& value )
+{
+    local string str;
+    SPrintf( str, "Directional light, %s, intensity %.3f", ReadTLightDircColor( value.Color ), value.Intensity );
+    return str;
+}

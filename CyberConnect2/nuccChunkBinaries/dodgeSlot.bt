@@ -1,0 +1,38 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: dodgeSlot.bt
+// Purpose: dodgeSlot: substitution effects (1cmnprm_dgeslot).
+//------------------------------------------------
+// 129 bytes per slot, up to the end of the payload.
+#ifndef CC2_DODGESLOT_BT
+#define CC2_DODGESLOT_BT
+
+typedef struct
+{
+    char SlotName[64];
+    char EffectFile[32];
+    char BeginEffect[32];
+    ubyte Unused;
+} TDodgeSlot <read=ReadDodgeSlot>;
+string ReadDodgeSlot(TDodgeSlot &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", e.SlotName, e.EffectFile);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    if (Size >= 129) TDodgeSlot Slots[Size / 129];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} dodgeSlot <optimize=false>;
+
+#ifndef XFBIN
+dodgeSlot DodgeSlotData;
+#endif
+
+#endif

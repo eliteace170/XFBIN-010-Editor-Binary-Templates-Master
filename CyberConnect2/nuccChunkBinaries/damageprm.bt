@@ -1,0 +1,177 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: damageprm.bt
+// Purpose: damageprm: what each damage ID does. Record size 0xA0.
+//------------------------------------------------
+#ifndef CC2_DAMAGEPRM_BT
+#define CC2_DAMAGEPRM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int32>
+{
+    DMG_NULL = 0,
+    DMG_NORMAL_FROM_ = 1,
+    DMG_RESTRAINT = 2,
+    DMG_SMASH_UP = 3,
+    DMG_SMASH_DOWN = 4,
+    DMG_NORMAL_STAGGER_BACK = 5,
+    DMG_TO_DOWN_SLOW = 6,
+    DMG_NORMAL_PRJ = 7,
+    DMG_SMASH_SIDE = 8,
+    DMG_STAGGER = 9,
+    DMG_SPATK = 10,
+    DMG_SPSKILL = 11,
+    DMG_THROW_BEGIN = 12,
+    DMG_TO_DOWN_FAST = 13,
+    DMG_RISE = 14,
+    DMG_RISE_SMALL = 15,
+    DMG_GUARDBREAK = 16,
+    DMG_BOUND = 17,
+    DMG_SKILL = 18,
+    DMG_CHAKRA_BALL = 19,
+    DMG_PIYORI1 = 20,
+    DMG_STAGGER_TO_FRONT = 21,
+    DMG_CRASH_GROUND = 22,
+    DMG_TEAMATK = 23,
+    DMG_CMB_THROW = 24,
+    DMG_BOUND_STRIKESUPPORT = 25,
+    DMG_PIYORI_ELECTRIC = 26,
+    DMG_SMASHED_TO_ENEMY = 27,
+    DMG_DOWN_TO_DOWN = 28,
+    DMG_NUMB = 29,
+    DMG_SKILL_DUP = 30,
+    DMG_KUMOSOUKA_RESTRAINT = 31,
+    DMG_COMBO_THROW_2 = 32,
+    DMG_ROT = 33,
+    DMG_SMASH_DOWN_BOUND = 34,
+    DMG_DRIVE2_IMPACT_FIRST_ATTACK = 35,
+    DMG_STAGGER_DUP = 36,
+    DMG_DOWN_TO_DOWN_DUP = 37
+} TDamageReaction;
+
+typedef enum <uint32>
+{
+    DMG_DIR_DEFAULT = 0,
+    DMG_FROM_UL = 1,
+    DMG_FROM_UR = 2,
+    DMG_FROM_UC = 4,
+    DMG_FROM_COMMON_ALT = 8,
+    DMG_FROM_LOW = 0x10,
+    DMG_FROM_COMMON = 0x20,
+    DMG_TO_FOOT = 0x40,
+    DMG_SMASH_ROLL = 0x80,
+    DMG_FRONT_GUARD = 0x100
+} TDamageDirection;
+
+typedef enum <uint32>
+{
+    CHAKRA_DMG_ALWAYS = 0,
+    CHAKRA_DMG_NOT_WHILE_AWAKENED = 1,
+    CHAKRA_DMG_ONLY_AWAKENED = 2,
+    CHAKRA_DMG_ONLY_AWAKENED_2 = 3
+} TDamageChakraMode;
+
+typedef enum <uint32>
+{
+    DP_ANIM_AUTO = 0,
+    DP_ANIM_PROJECTILE = 1,
+    DP_ANIM_NORMAL = 2
+} TDamageHitAnim;
+
+string ReadDamageHitFlags(uint64 f)
+{
+    local string s;
+    SPrintf(s, "0x%LX", f);
+    if (f & ((uint64)1 << 0)) s += " | Jutsu attack";
+    if (f & ((uint64)1 << 1)) s += " | Unblockable";
+    if (f & ((uint64)1 << 2)) s += " | Cinematic hit (part 1)";
+    if (f & ((uint64)1 << 3)) s += " | Cinematic hit (part 2)";
+    if (f & ((uint64)1 << 4)) s += " | Cinematic hit (part 3)";
+    if (f & ((uint64)1 << 5)) s += " | Less damage on repeats";
+    if (f & ((uint64)1 << 6)) s += " | Force active hit";
+    if (f & ((uint64)1 << 7)) s += " | Doesn't hit supports";
+    if (f & ((uint64)1 << 8)) s += " | Ignores substitution";
+    if (f & ((uint64)1 << 9)) s += " | Hits downed opponents";
+    if (f & ((uint64)1 << 10)) s += " | No invincibility after smash";
+    if (f & ((uint64)1 << 11)) s += " | Opponent can't recover";
+    if (f & ((uint64)1 << 13)) s += " | Can KO during cinematics";
+    if (f & ((uint64)1 << 14)) s += " | Never lethal";
+    if (f & ((uint64)1 << 16)) s += " | Projectile";
+    if (f & ((uint64)1 << 17)) s += " | Guard break";
+    if (f & ((uint64)1 << 18)) s += " | Full stagger";
+    if (f & ((uint64)1 << 19)) s += " | Applies condition through guard";
+    if (f & ((uint64)1 << 21)) s += " | Combo finisher sound";
+    if (f & ((uint64)1 << 23)) s += " | Unblockable (alternate)";
+    if (f & ((uint64)1 << 24)) s += " | No effect";
+    if (f & ((uint64)1 << 25)) s += " | Multi-hit";
+    if (f & ((uint64)1 << 27)) s += " | No vibration";
+    if (f & ((uint64)1 << 28)) s += " | Big ground crash";
+    if (f & ((uint64)1 << 29)) s += " | Partner direct attack";
+    if (f & ((uint64)1 << 30)) s += " | Awakening attack";
+    if (f & ((uint64)1 << 31)) s += " | Support attack";
+    if (f & ((uint64)1 << 34)) s += " | Ignores down-again";
+    if (f & ((uint64)1 << 35)) s += " | Extra hit effect";
+    if (f & ((uint64)1 << 36)) s += " | Doesn't hit the target's opponent";
+    if (f & ((uint64)1 << 37)) s += " | Not a support smash";
+    if (f & ((uint64)1 << 40)) s += " | Not a cause of death";
+    return s;
+}
+
+typedef struct
+{
+    char DamageId[64];
+    float HorizontalKnockback;
+    float VerticalKnockback;
+    uint32 GravityResetTimer;
+    float HealthDamage;
+    TDamageChakraMode ChakraDamageMode <comment="When chakra damage applies, by the attacker's awakening state.">;
+    float ChakraShave;
+    float MaxChakraShave;
+    float ChakraSteal;
+    float GuardDamage;
+    float GiantAwakeRepeatScale <comment="Damage scale for repeated hits on a giant awakening.">;
+    int32 InvincibilityFrames;
+    uint32 ConditionId <comment="Condition applied on hit.">;
+    int32 ConditionDuration <comment="-2 = the condition's own duration.">;
+    float ConditionStrength <comment="-1 = default.">;
+    float AwakenedDamageMultiplier;
+    TDamageHitAnim GiantAwakeHitAnimation;
+    int32 HitMemoryFrames;
+    int32 Unused <comment="Never read by the game.">;
+    uint64 HitFlags <format=hex, read=ReadDamageHitFlags, comment="Hover or read the value for the bits that are set. Bits without a name are unresolved.">;
+    TDamageReaction Reaction;
+    TDamageDirection HitDirection;
+    uint32 HitPriority;
+    uint32 HitEffect;
+} TDamagePrm <read=ReadDamagePrm, optimize=false>;
+
+string ReadDamagePrm(TDamagePrm &e)
+{
+    local string s;
+    SPrintf(s, "%s", e.DamageId);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Count;
+    if (Count > 0)
+        TDamagePrm Damage[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()] <comment="The stock files end with 508 zero bytes.">;
+} damageprm <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+damageprm DamagePrm;
+#endif
+
+#endif // CC2_DAMAGEPRM_BT

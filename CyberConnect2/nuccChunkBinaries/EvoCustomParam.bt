@@ -1,0 +1,38 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: EvoCustomParam.bt
+// Purpose: EvoCustomParam (Evolution mod only): per-costume switches. Record size 0x200, no entry count.
+//------------------------------------------------
+#ifndef CC2_EVOCUSTOMPARAM_BT
+#define CC2_EVOCUSTOMPARAM_BT
+
+typedef struct
+{
+    char Characode[8];
+    uint32 UseMotionCodeSwap <format=binary, comment="One bit per costume (bits 0-19).">;
+    uint32 ForceDefaultComboList <format=binary, comment="One bit per costume (bits 0-19).">;
+    uchar Reserved[0x1F0];
+} TEvoCustomEntry <read=ReadEvoCustomEntry, optimize=false>;
+
+string ReadEvoCustomEntry(TEvoCustomEntry &e)
+{
+    local string s;
+    SPrintf(s, "%s", e.Characode);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    if (Size >= 0x200)
+        TEvoCustomEntry Entry[Size / 0x200] <optimize=false>;
+} EvoCustomParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+EvoCustomParam Data;
+#endif
+
+#endif // CC2_EVOCUSTOMPARAM_BT

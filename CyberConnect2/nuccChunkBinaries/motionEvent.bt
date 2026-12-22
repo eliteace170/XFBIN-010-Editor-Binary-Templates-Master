@@ -1,0 +1,68 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: motionEvent.bt
+// Purpose: motionEvent: sounds and effects played by animations (meadv, medemo).
+//------------------------------------------------
+// Seen in: Storm 4 (meadv), Connections (medemo). Big-endian.
+// The numbers in an event are positions in the name list.
+#ifndef CC2_MOTIONEVENT_BT
+#define CC2_MOTIONEVENT_BT
+
+typedef struct { char Name[32]; } TMeName <read=ReadMeName>;
+string ReadMeName(TMeName &e) { return e.Name; }
+
+typedef struct
+{
+    int16 Frame;
+    int16 NameIndex;
+    int16 Param2;
+    int16 Param3;
+    int16 Param4;
+    int16 Param5;
+    int16 Unused[6];
+} TMeEvent <read=ReadMeEvent>;
+string ReadMeEvent(TMeEvent &e)
+{
+    local string s;
+    SPrintf(s, "frame %d: name %d", e.Frame, e.NameIndex);
+    return s;
+}
+
+typedef struct
+{
+    char Animation[16];
+    uint32 EventCount;
+    if (EventCount > 0) TMeEvent Events[EventCount];
+} TMeAnimation <read=ReadMeAnimation, optimize=false>;
+string ReadMeAnimation(TMeAnimation &e) { return e.Animation; }
+
+typedef struct
+{
+    char Name[16];
+    uint32 AnimationCount;
+    if (AnimationCount > 0) TMeAnimation Animations[AnimationCount] <optimize=false>;
+} TMeGroup <read=ReadMeGroup, optimize=false>;
+string ReadMeGroup(TMeGroup &e) { return e.Name; }
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    char Magic[4];
+    uint32 GroupNameSize;
+    uint32 AnimationNameSize;
+    uint32 EventNameSize;
+    uint32 NameCount;
+    if (NameCount > 0) TMeName Names[NameCount];
+    uint32 GroupCount;
+    if (GroupCount > 0) TMeGroup Groups[GroupCount] <optimize=false>;
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} motionEvent <optimize=false>;
+
+#ifndef XFBIN
+motionEvent MotionEventData;
+#endif
+
+#endif

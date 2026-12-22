@@ -1,0 +1,25 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: soundEventType.bt
+// Purpose: Event types shared by ev.bt and ev_spl.bt (stored as floats).
+//------------------------------------------------
+#ifndef CC2_SOUNDEVENTTYPE_BT
+#define CC2_SOUNDEVENTTYPE_BT
+
+string ReadSoundEventType(float value)
+{
+    local string s;
+    if (value == 0) s = "Play sound effect";
+    else if (value == 1) s = "Stop sound effect";
+    else if (value == 2) s = "Play BGM";
+    else if (value == 3) s = "Stop BGM";
+    else if (value == 4) s = "Play voice";
+    else if (value == 5) s = "Stop voice";
+    else if (value == 6 || value == 7) s = "Deprecated";
+    else if (value == 8) s = "Fade out BGM";
+    else s = "Unknown";
+    SPrintf(s, "%g (%s)", value, s);
+    return s;
+}
+
+#endif // CC2_SOUNDEVENTTYPE_BT

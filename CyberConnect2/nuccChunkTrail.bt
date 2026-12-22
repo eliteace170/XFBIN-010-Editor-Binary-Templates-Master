@@ -3,7 +3,7 @@
 //
 //      File: nuccChunkTrail.bt
 //   Authors: SutandoTsukai181, TheLeonX, Hydra
-//   Version: 1.6
+//   Version: 1.8
 //   Purpose: Parse CC2 nuccChunkTrail data
 //   History:
 //   1.0 - Initial release
@@ -11,6 +11,9 @@
 //   1.2 - Corrected widths, flags and force fields
 //   1.3 - Compact fields and enum values
 //   1.4 - Clearer field names and brief editing notes
+//   1.7 - Section sizes as stored in game files; unused fields marked
+//         (matches the Storm 4 Evo Toolbox Trail Editor)
+//   1.8 - Every field explained in the Comment column; timeline times shown as frames
 
 //------------------------------------------------
 
@@ -80,15 +83,22 @@ enum <u32> TForceFlags
 
 typedef struct
 {
-    u32 Position; // Unused by game loader: sections are read sequentially.
-    u16 EntryCount;
-    u16 EntrySize; // Unused for fixed records; used as total bytes for the timeline section.
-} TTrailHeader;
+    u32 Position <format=hex, comment="Unused: offset of the section from the start of this chunk's data. The game reads the sections one after another instead.">;
+    u16 EntryCount <comment="Number of records in this section.">;
+    u16 SectionSize <comment="First four sections: EntryCount x 96, even though their records are smaller. Timelines: real bytes, and the game needs it right.">;
+} TTrailHeader <read=ReadTTrailHeader>;
+
+string ReadTTrailHeader(TTrailHeader& value)
+{
+    local string str;
+    SPrintf(str, "%u entries, size %u", value.EntryCount, value.SectionSize);
+    return str;
+}
 
 typedef struct
 {
-    u16 Raw;
-    local float Value = (float)Raw / 255.0;
+    u16 Raw <comment="Width x 255: 255 = the real distance between the two bones, 510 = twice as wide, 0 = no width.">;
+    local float Value <hidden=true> = (float)Raw / 255.0;
 } TTrailScaleU16 <read=ReadTTrailScaleU16>;
 
 string ReadTTrailScaleU16(TTrailScaleU16& value)
@@ -108,131 +118,166 @@ string ReadTTrailByteFraction(u8& value)
 
 typedef struct
 {
-    f32 R;
-    f32 G;
-    f32 B;
-    f32 A;
+    f32 R <comment="Red, 0 to 1.">;
+    f32 G <comment="Green, 0 to 1.">;
+    f32 B <comment="Blue, 0 to 1.">;
+    f32 A <comment="Opacity, 0 to 1. Lowered further by AlphaFade once the trail stops.">;
 
-    local int bgcolor_trail = (R * 0xFF) + (G * 0xFF) * 0x100 + (B * 0xFF) * 0x10000;
+    local int bgcolor_trail <hidden=true> = (R * 0xFF) + (G * 0xFF) * 0x100 + (B * 0xFF) * 0x10000;
 } TTrailColor <bgcolor=bgcolor_trail>;
 
 typedef struct
 {
-    u32 AnimationChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-    u32 EntryIndex; // Matches resources, positions and forces; timelines use array order.
-    u32 AnimationRef <format=hex>; // Replaced on load: resolved AnimationChunkIndex pointer.
-    u32 Field0C <format=hex>; // Unused by game loader: skipped prefix word.
-    u32 Field10 <format=hex>; // Unknown: copied; no use found in traced NX/S4/Connections trail code.
-    u32 Lifetime; // History length in 30 FPS frames.
-    u32 Subdivisions; // Extra samples used to smooth the trail.
-    enum TTrailFlags TrailFlags; // Named bits are used; other bits have no confirmed game use.
-    u8 AlphaFade <read=ReadTTrailByteFraction>; // Unused without FadeAlpha bit; otherwise fade per update after stop, raw / 255.
-    u8 WidthFade <read=ReadTTrailByteFraction>; // Unused without FadeWidth bit; otherwise shrink per update after stop, raw / 255.
+    u32 AnimationChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="nuccChunkAnm that plays this effect. The game links the animation through the first trail.">;
+    u32 EntryIndex <comment="Trail ID, counting from 0. Resources, positions and force fields with the same ID belong to this trail; timelines go by order.">;
+    u32 UnusedAnimationRef <format=hex, comment="Unused: the game stores the animation reference here at load. Some old files hold a leftover pointer.">;
+    u32 Unused0C <format=hex, comment="Unused: the game skips it. 0 in every stock file.">;
+    u32 Unused10 <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    u32 Lifetime <comment="Length of the trail: how long it stays behind the bones, in 1/30 s frames (30 = 1 second).">;
+    u32 Subdivisions <comment="Most extra pieces added between two recorded positions to round off curves. 1 = rough. Higher costs more.">;
+    enum TTrailFlags TrailFlags <comment="Add: 1 use AlphaFade, 2 use WidthFade, 10 (hex) use the Width values below (else normal width). With neither 1 nor 2 both fades count as 0.">;
+    u8 AlphaFade <read=ReadTTrailByteFraction, comment="Opacity lost each update after the trail is switched off (raw / 255). 0 = no fading, it only shortens. Needs TrailFlags 1.">;
+    u8 WidthFade <read=ReadTTrailByteFraction, comment="Width lost each update after the trail is switched off (raw / 255). 0 = keeps its width. Needs TrailFlags 2.">;
 
-    struct TTrailColor ColorStart;
-    struct TTrailColor ColorMiddle;
-    struct TTrailColor ColorEnd;
-    f32 ColorFactor; // Middle color position along trail distance, 0..1.
+    struct TTrailColor ColorStart <comment="Color of the newest part, next to the bones. Skipped when ColorFactor is 0.">;
+    struct TTrailColor ColorMiddle <comment="Color at ColorFactor. It is the color next to the bones when ColorFactor is 0.">;
+    struct TTrailColor ColorEnd <comment="Color of the oldest part, at the tail.">;
+    f32 ColorFactor <comment="Where ColorMiddle sits along the trail, 0 to 1. 0 = goes from ColorMiddle straight to ColorEnd.">;
 
-    struct TTrailScaleU16 WidthStart; // Width samples use raw / 255.
-    struct TTrailScaleU16 WidthMiddle;
-    struct TTrailScaleU16 WidthEnd;
-    u8 WidthMiddlePoint <read=ReadTTrailByteFraction>; // Middle width position in the history; raw / 255.
-    u8 Field5B <format=hex>; // Unknown use: copied byte, seen as 0x00 and 0x20. Preserve it.
-    u8 Field5C[4]; // Unknown: copied without byte swapping; no confirmed game use.
-} TTrailManager <optimize=false>;
+    struct TTrailScaleU16 WidthStart <comment="Width next to the bones, 1.0 = distance between the two bones. Skipped when WidthMiddlePoint is 0. Needs TrailFlags 10.">;
+    struct TTrailScaleU16 WidthMiddle <comment="Width at WidthMiddlePoint. It is the width next to the bones when that point is 0. Needs TrailFlags 10.">;
+    struct TTrailScaleU16 WidthEnd <comment="Width at the tail, 0 = runs to a point. Needs TrailFlags 10.">;
+    u8 WidthMiddlePoint <read=ReadTTrailByteFraction, comment="Where WidthMiddle sits along the trail, 0 to 1 (raw / 255). 0 = goes from WidthMiddle straight to WidthEnd.">;
+    u8 Unused5B <format=hex, comment="Unused: copied but never read. 0 in nearly every file.">;
+    u8 Unused5C[4] <comment="Unused: copied but never read. 0 in nearly every file.">;
+} TTrailManager <optimize=false, read=ReadTTrailManager>;
+
+string ReadTTrailManager(TTrailManager& value)
+{
+    local string str;
+    SPrintf(str, "Trail %u | length %u frames | %s", value.EntryIndex, value.Lifetime, EnumToString(value.TrailFlags));
+    return str;
+}
 
 typedef struct
 {
-    u32 EffectChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-    u32 TrailEntryIndex;
-    u32 EffectRef <format=hex>; // Replaced on load: resolved EffectChunkIndex pointer.
-    u32 Field0C <format=hex>; // Unused by game loader: skipped prefix word.
-    u32 BillboardPtr <format=hex>; // Used as cached billboard pointer; replaced by lookup when CacheState is 0.
-    u32 CacheState <format=hex>; // 0 allows lookup; runtime becomes 2. Keep file value unchanged.
-    u32 Field18 <format=hex>; // Unknown: copied beside cache state; no confirmed game use.
-    u32 Field1C <format=hex>; // Unknown: copied resource tail; no confirmed game use.
-} TTrailResource <optimize=false>;
+    u32 EffectChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="nuccChunkBillboard that gives the trail its texture, material and texture animation.">;
+    u32 TrailEntryIndex <comment="EntryIndex of the trail that uses it. If a trail has several resources the last one is shown.">;
+    u32 UnusedEffectRef <format=hex, comment="Unused: the game stores the billboard reference here at load. Some old files hold a leftover pointer.">;
+    u32 Unused0C <format=hex, comment="Unused: the game skips it. 0 in every stock file.">;
+    u32 BillboardPtr <format=hex, comment="Filled by the game with the loaded billboard. Keep 0.">;
+    u32 CacheState <format=hex, comment="Keep 0. Any other value stops the game from looking up the billboard, and the trail has no texture.">;
+    u32 Unused18 <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+    u32 Unused1C <format=hex, comment="Unused: copied but never read. 0 in every stock file.">;
+} TTrailResource <optimize=false, read=ReadTTrailResource>;
+
+string ReadTTrailResource(TTrailResource& value)
+{
+    local string str;
+    SPrintf(str, "Trail %u", value.TrailEntryIndex);
+    return str;
+}
 
 typedef struct
 {
-    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-    u32 TrailEntryIndex; // Matching records supply the trail edges, in file order.
-    s32 CoordRef; // Replaced on load: resolved CoordChunkIndex pointer.
-    s32 Field0C; // Unknown prefix word: no confirmed game use.
-    s32 Field10; // Unknown: copied; no endpoint offset or other game use established.
-    s32 Field14; // Unknown: copied; no confirmed game use.
-    s32 Field18; // Unknown: copied; no confirmed game use.
-    s32 Field1C; // Unknown: copied; no confirmed game use.
+    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="Bone (nuccChunkCoord) that draws one edge of the trail.">;
+    u32 TrailEntryIndex <comment="EntryIndex of the trail. Each trail needs two positions, one per edge; with more, only the first and the last are used.">;
+    s32 UnusedCoordRef <comment="Unused: the game stores the bone reference here at load. Some old files hold a leftover pointer.">;
+    s32 Unused0C <comment="Unused: never read. 0 in every stock file.">;
+    s32 Unused10 <comment="Unused: copied but never read, so it is not an offset. 0 in every stock file.">;
+    s32 Unused14 <comment="Unused: copied but never read. 0 in every stock file.">;
+    s32 Unused18 <comment="Unused: copied but never read. 0 in every stock file.">;
+    s32 Unused1C <comment="Unused: copied but never read. 0 in every stock file.">;
 
     if (parentof(parentof(this)).Version >= 0x79)
     {
-        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-        s32 ClumpRef; // Replaced on load when ClumpChunkIndex != -1: clump reference pointer.
-        s32 Field28; // Unused by game loader (0x79+): not mapped into runtime data.
-        s32 Field2C; // Unused by game loader (0x79+): not mapped into runtime data.
+        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="Model (nuccChunkClump) the bone belongs to. -1 = search by bone name only, also tried when the bone is not found on it.">;
+        s32 UnusedClumpRef <comment="Unused: 0 in the file; the game stores the clump reference here at load.">;
+        s32 Unused28 <comment="Unused: the game skips it. 0 in every stock file.">;
+        s32 Unused2C <comment="Unused: the game skips it. 0 in every stock file.">;
     }
-} TTrailPosition <optimize=false>;
+} TTrailPosition <optimize=false, read=ReadTTrailPosition>;
+
+string ReadTTrailPosition(TTrailPosition& value)
+{
+    local string str;
+    SPrintf(str, "Trail %u", value.TrailEntryIndex);
+    return str;
+}
 
 typedef struct
 {
-    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-    u32 TrailEntryIndex;
-    s32 CoordRef <format=hex>; // Replaced on load: resolved CoordChunkIndex pointer.
-    s32 Field0C <format=hex>; // Unknown prefix word: no confirmed game use.
-    f32 DirectionX;
-    f32 DirectionY;
-    f32 DirectionZ;
-    f32 VelocityGrowth; // Each update: velocity += velocity * value.
-    enum TTrailForce ForceType;
-    f32 Radius; // Game multiplies this value by 100.
-    f32 Strength;
-    enum TForceFlags ForceFlags; // Named bits are used; other bits have no confirmed game use.
+    s32 CoordChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="Bone (nuccChunkCoord) at the center of the force field.">;
+    u32 TrailEntryIndex <comment="EntryIndex of the trail this force field bends.">;
+    s32 UnusedCoordRef <format=hex, comment="Unused: the game stores the bone reference here at load. Some old files hold a leftover pointer.">;
+    s32 Unused0C <format=hex, comment="Unused: never read. 0 in every stock file.">;
+    f32 DirectionX <comment="Push direction, X part. Only the direction counts, not the length. 0,0,0 = +Z.">;
+    f32 DirectionY <comment="Push direction, Y part.">;
+    f32 DirectionZ <comment="Push direction, Z part. It turns with the bone unless ForceFlags has 10 (hex).">;
+    f32 VelocityGrowth <comment="After a part leaves the radius it keeps drifting: speed x (1 + value) each update. 0 = it stops moving at once.">;
+    enum TTrailForce ForceType <comment="1 = pushes the trail. Any other value turns the force field off.">;
+    f32 Radius <comment="Reach from the bone, in units of 100 (5 = 500). 0 = nothing is in reach, so the force never acts.">;
+    f32 Strength <comment="Distance the trail is pushed each update, before the ForceFlags weight. Negative = the other way.">;
+    enum TForceFlags ForceFlags <comment="Add one of 1 half strength everywhere, 2 strongest at the bone, 4 strongest at the edge (none = 1), and 10 (hex) world axes.">;
 
     if (parentof(parentof(this)).Version >= 0x79)
     {
-        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart)>;
-        s32 ClumpRef <format=hex>; // Replaced on load when ClumpChunkIndex != -1: clump reference pointer.
-        s32 Field38; // Unused by game loader (0x79+): not mapped into runtime data.
-        s32 Field3C; // Unused by game loader (0x79+): not mapped into runtime data.
+        s32 ClumpChunkIndex <read=ReadTXfbinChunkIndexS32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="Model (nuccChunkClump) the bone belongs to. -1 = search by bone name only.">;
+        s32 UnusedClumpRef <format=hex, comment="Unused: 0 in the file; the game stores the clump reference here at load.">;
+        s32 Unused38 <comment="Unused: the game skips it. 0 in every stock file.">;
+        s32 Unused3C <comment="Unused: the game skips it. 0 in every stock file.">;
     }
-} TTrailForceField <optimize=false>;
+} TTrailForceField <optimize=false, read=ReadTTrailForceField>;
+
+string ReadTTrailForceField(TTrailForceField& value)
+{
+    local string str;
+    SPrintf(str, "Trail %u | strength %.2f | radius %.0f", value.TrailEntryIndex, value.Strength, value.Radius * 100.0);
+    return str;
+}
 
 typedef struct
 {
-    u32 Raw;
-    local u32 TimeUnits = Raw & 0x7FFFFFFF;
-    local int Enabled = (Raw & 0x80000000) != 0;
-    local u16 chunkVersion = parentof(parentof(parentof(this))).Version;
+    u32 Raw <format=hex, comment="Top bit: 1 = trail on, 0 = trail off. Rest: time, 100 per 30 FPS frame (before version 0x79: 30 per frame).">;
+    local u32 TimeUnits <hidden=true> = Raw & 0x7FFFFFFF;
+    local int Enabled <hidden=true> = (Raw & 0x80000000) != 0;
+    local u16 chunkVersion <hidden=true> = parentof(parentof(parentof(this))).Version;
 } TTrailFrame <read=ReadTTrailFrame>;
 
 string ReadTTrailFrame(TTrailFrame& value)
 {
     local string str;
     if (value.chunkVersion >= 0x79)
-        SPrintf(str, "%s - %u ticks", value.Enabled ? "On" : "Off", value.TimeUnits);
+        SPrintf(str, "%s - frame %.2f (%u ticks)", value.Enabled ? "On" : "Off", value.TimeUnits / 100.0, value.TimeUnits);
     else
-        SPrintf(str, "%s - %u legacy", value.Enabled ? "On" : "Off", value.TimeUnits);
+        SPrintf(str, "%s - frame %u (%u old units)", value.Enabled ? "On" : "Off", value.TimeUnits / 30, value.TimeUnits);
     return str;
 }
 
 typedef struct
 {
-    u32 Field00 <format=hex>; // Unused by game loader: part of the skipped 16-byte prefix.
-    u32 TrailEntryIndex; // Unused by game: timelines attach by node order, not this stored ID.
-    u32 Field08 <format=hex>; // Unused by game loader: skipped prefix word.
-    u32 Field0C <format=hex>; // Unused by game loader: skipped prefix word.
-    u32 FrameCount;
-    struct TTrailFrame Frames[FrameCount] <optimize=false>;
-    FSkip((4 + (FrameCount * 4)) % 8);
-} TTrailNode <optimize=false>;
+    u32 Unused00 <format=hex, comment="Unused: the game skips it. 0 in every stock file.">;
+    u32 TrailEntryIndex <comment="Trail ID, but the game ignores it: timeline N always controls trail N by order.">;
+    u32 Unused08 <format=hex, comment="Unused: the game skips it. 0 in every stock file.">;
+    u32 Unused0C <format=hex, comment="Unused: the game skips it. 0 in every stock file.">;
+    u32 FrameCount <comment="Number of on/off switches that follow.">;
+    struct TTrailFrame Frames[FrameCount] <optimize=false, comment="When the trail turns on and off, in time order. While off it stops growing and shortens until gone.">;
+    FSkip((4 + (FrameCount * 4)) % 8); // Padding to 8 bytes.
+} TTrailNode <optimize=false, read=ReadTTrailNode>;
+
+string ReadTTrailNode(TTrailNode& value)
+{
+    local string str;
+    SPrintf(str, "Trail %u | %u switches", value.TrailEntryIndex, value.FrameCount);
+    return str;
+}
 
 typedef struct
 {
-    struct TTrailHeader TrailHeaders[5];
-    struct TTrailManager TrailManagers[TrailHeaders[0].EntryCount] <optimize=false>;
-    struct TTrailResource TrailResources[TrailHeaders[1].EntryCount] <optimize=false>;
-    struct TTrailPosition TrailPositions[TrailHeaders[2].EntryCount] <optimize=false>;
-    struct TTrailForceField TrailForceFields[TrailHeaders[3].EntryCount] <optimize=false>;
-    struct TTrailNode TrailNodes[TrailHeaders[4].EntryCount] <optimize=false>;
+    struct TTrailHeader TrailHeaders[5] <comment="Section sizes, in order: 0 trails, 1 resources, 2 positions, 3 force fields, 4 timelines.">;
+    struct TTrailManager TrailManagers[TrailHeaders[0].EntryCount] <optimize=false, comment="The trails: length, smoothness, fading, color and width.">;
+    struct TTrailResource TrailResources[TrailHeaders[1].EntryCount] <optimize=false, comment="The billboard (texture and material) shown on each trail.">;
+    struct TTrailPosition TrailPositions[TrailHeaders[2].EntryCount] <optimize=false, comment="The bones each trail is drawn between, two per trail.">;
+    struct TTrailForceField TrailForceFields[TrailHeaders[3].EntryCount] <optimize=false, comment="Forces that push the trail away from its path.">;
+    struct TTrailNode TrailNodes[TrailHeaders[4].EntryCount] <optimize=false, comment="Timelines: when each trail turns on and off. Timeline N belongs to trail N by order.">;
 } TNuccTrail <optimize=false>;

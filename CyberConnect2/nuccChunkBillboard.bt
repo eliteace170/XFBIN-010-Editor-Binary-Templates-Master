@@ -3,23 +3,26 @@
 //
 //      File: nuccChunkBillboard.bt
 //   Authors: SutandoTsukai181, TheLeonX, Hydra
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Contains structs for parsing nuccChunkBillboard chunks inside Xfbin files
 //  Category:
 // File Mask:
 //  ID Bytes:
 //   History:
 //   1.0 - Split from nucc.bt
+//   1.1 - Rotation is an integer angle; Field0A named; all fields explained
 //------------------------------------------------
 
 #include "/../include.h";
 
-// IDA: NX Parse 0x71010DB6D4; PC 107 Parse 0x140A829C0.
+// nuccChunkBillboard::Parse (NX 0x71010DB6D4, S4 0x140A829C0). Playback: nuccBillboard::Animate
+// (NX 0x7101159C84, S4 0x140A2AD50), ::Draw (NX 0x7101159B54), ::SetFrontMatrix (NX 0x710115A024).
 // Each two-bit channel mode is 0=absent, 1=one constant, 2=FrameCount samples.
 // Mode 3 is not established by the parser's three-element count table.
-// The named NX GetData* accessors establish channel roles and float widths.
+// The named NX GetData* accessors establish channel roles and widths.
 // Their late-channel offsets disagree with the parser's size expression for
 // some mixed modes. Preserve those tails raw instead of choosing a layout.
+// (No stock file checked uses such a mix.)
 // See IDA_STRUCTURE_CONTEXT.md for the specific discrepancy and addresses.
 int BillboardSampleCount(u32 mode, u16 frameCount)
 {
@@ -29,62 +32,131 @@ int BillboardSampleCount(u32 mode, u16 frameCount)
     return 0;
 }
 
+int BillboardHasUnknownMode(u32 flags)
+{
+    local int i;
+    for (i = 0; i < 13; i++)
+    {
+        if (((flags >> (1 + 2 * i)) & 3) == 3) return 1;
+    }
+    return 0;
+}
+
+string BillboardChannelName(int channel)
+{
+    switch (channel)
+    {
+        case 0: return "Position";
+        case 1: return "Rotation";
+        case 2: return "Scale";
+        case 3: return "Opacity";
+        case 4: return "Uv1";
+        case 5: return "Wh1";
+        case 6: return "BlendRate";
+        case 7: return "BlendRate2";
+        case 8: return "GlareRate";
+        case 9: return "Uv2";
+        case 10: return "Wh2";
+        case 11: return "AlphaRef";
+        case 12: return "OutlineId";
+    }
+    return "";
+}
+
+string BillboardDescribeFlags(u32 flags)
+{
+    local string animated = "";
+    local string constant = "";
+    local string s = "Plays once and holds the last frame.";
+    local int i;
+    local u32 mode;
+    if (flags & 1) s = "Loops.";
+    for (i = 0; i < 13; i++)
+    {
+        mode = (flags >> (1 + 2 * i)) & 3;
+        if (mode == 2) animated += " " + BillboardChannelName(i);
+        if (mode == 1) constant += " " + BillboardChannelName(i);
+    }
+    if (animated != "") s += " Animated:" + animated + ".";
+    if (constant != "") s += " Constant:" + constant + ".";
+    return s;
+}
+
+string BillboardFlagsHelp(u32& flags)
+{
+    return "Bit 0 = loop, then 2 bits per channel. " + BillboardDescribeFlags(flags);
+}
+
+string BillboardLegacyFlagsHelp(u16& flags)
+{
+    return "Bit 0 = loop, then 2 bits per channel (top 2 bits ignored). " + BillboardDescribeFlags(flags & 0x3FFF);
+}
+
 typedef struct
 {
-    local int64 PayloadStart = FTell();
-    u32 ModelIndex; // Page-local GetIndex reference to the source model.
+    // A flat model that always faces the camera, with its own frame-by-frame animation.
+    local int64 PayloadStart <hidden=true> = FTell();
+    u32 ModelIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Page-local chunk slot of the nuccChunkModel that is drawn. It also gives the bone the billboard hangs on.">;
     if (parentof(this).Version < 0x64)
     {
-        u16 LegacyFlags;
-        u16 FrameCount;
-        u32 FrameSize; // Animation ticks per sample (runtime division operand).
+        u16 LegacyFlags <format=hex, comment=BillboardLegacyFlagsHelp>;
+        u16 FrameCount <comment="Number of animation frames. Every animated channel below has this many values.">;
+        u32 FrameSize <comment="Duration of one frame in animation ticks: 3000 ticks = 1 second, so 50 = 1/60 s and 100 = 1/30 s.">;
         // NX legacy conversion copies only bits 0..13 into runtime modes.
-        local u32 Flags = LegacyFlags & 0x3FFF;
+        local u32 Flags <hidden=true> = LegacyFlags & 0x3FFF;
     }
     else
     {
-        u32 Flags;
-        u16 FrameCount;
-        u16 Field0A; // Not endian-converted or used by the examined parser.
-        u32 FrameSize;
+        u32 Flags <format=hex, comment=BillboardFlagsHelp>;
+        u16 FrameCount <comment="Number of animation frames. Every animated channel below has this many values.">;
+        u16 Unused0A <format=hex, comment="Never read by the game. Leftover memory from the exporter.">;
+        u32 FrameSize <comment="Duration of one frame in animation ticks: 3000 ticks = 1 second, so 50 = 1/60 s and 100 = 1/30 s.">;
     }
 
-    local int Looped = Flags & 1;
-    local int i;
-    local int HasUnknownMode = 0;
-    local int Samples[13];
-    local u32 Mode;
-    for (i = 0; i < 13; i++)
-    {
-        Mode = (Flags >> (1 + 2 * i)) & 3;
-        if (Mode == 3) HasUnknownMode = 1;
-        Samples[i] = BillboardSampleCount(Mode, FrameCount);
-    }
-    // Indices 6..10: BlendRate, BlendRate2, GlareRate, UV2, WH2.
-    local int ConsumerTailBytes = 4 * (Samples[6] + Samples[7] + Samples[8])
-                                + 8 * (Samples[9] + Samples[10]);
-    local int ParserTailBytes = 4 * (Samples[6] + Samples[9] + Samples[10])
-                              + 8 * (Samples[7] + Samples[8]);
-    local int AmbiguousLayout = HasUnknownMode || ConsumerTailBytes != ParserTailBytes;
+    local int PositionSamples <hidden=true> = BillboardSampleCount((Flags >> 1) & 3, FrameCount);
+    local int RotationSamples <hidden=true> = BillboardSampleCount((Flags >> 3) & 3, FrameCount);
+    local int ScaleSamples <hidden=true> = BillboardSampleCount((Flags >> 5) & 3, FrameCount);
+    local int OpacitySamples <hidden=true> = BillboardSampleCount((Flags >> 7) & 3, FrameCount);
+    local int Uv1Samples <hidden=true> = BillboardSampleCount((Flags >> 9) & 3, FrameCount);
+    local int Wh1Samples <hidden=true> = BillboardSampleCount((Flags >> 11) & 3, FrameCount);
+    local int BlendRateSamples <hidden=true> = BillboardSampleCount((Flags >> 13) & 3, FrameCount);
+    local int BlendRate2Samples <hidden=true> = BillboardSampleCount((Flags >> 15) & 3, FrameCount);
+    local int GlareRateSamples <hidden=true> = BillboardSampleCount((Flags >> 17) & 3, FrameCount);
+    local int Uv2Samples <hidden=true> = BillboardSampleCount((Flags >> 19) & 3, FrameCount);
+    local int Wh2Samples <hidden=true> = BillboardSampleCount((Flags >> 21) & 3, FrameCount);
+    local int AlphaRefSamples <hidden=true> = BillboardSampleCount((Flags >> 23) & 3, FrameCount);
+    local int OutlineIdSamples <hidden=true> = BillboardSampleCount((Flags >> 25) & 3, FrameCount);
+    local int ConsumerTailBytes <hidden=true> = 4 * (BlendRateSamples + BlendRate2Samples + GlareRateSamples)
+                                + 8 * (Uv2Samples + Wh2Samples);
+    local int ParserTailBytes <hidden=true> = 4 * (BlendRateSamples + Uv2Samples + Wh2Samples)
+                              + 8 * (BlendRate2Samples + GlareRateSamples);
+    local int AmbiguousLayout <hidden=true> = BillboardHasUnknownMode(Flags) || ConsumerTailBytes != ParserTailBytes;
     if (AmbiguousLayout)
     {
         // Chunk boundary supplies the only reliable bound for these variants.
-        u8 UnresolvedChannelData[parentof(this).Size - (FTell() - PayloadStart)];
+        u8 UnresolvedChannelData[parentof(this).Size - (FTell() - PayloadStart)] <comment="Channel values shown as raw bytes, because this mix of channels in Flags has no known layout. Not seen in stock files.">;
     }
     else
     {
-        if (Samples[0]) { struct TVector3 PositionFrames[Samples[0]]; }
-        if (Samples[1]) { f32 RotationFrames[Samples[1]]; }
-        if (Samples[2]) { struct TVector2 ScaleFrames[Samples[2]]; }
-        if (Samples[3]) { f32 OpacityFrames[Samples[3]]; }
-        if (Samples[4]) { struct TVector2 Uv1Frames[Samples[4]]; }
-        if (Samples[5]) { struct TVector2 Wh1Frames[Samples[5]]; }
-        if (Samples[6]) { f32 BlendRateFrames[Samples[6]]; }
-        if (Samples[7]) { f32 BlendRate2Frames[Samples[7]]; }
-        if (Samples[8]) { f32 GlareRateFrames[Samples[8]]; }
-        if (Samples[9]) { struct TVector2 Uv2Frames[Samples[9]]; }
-        if (Samples[10]) { struct TVector2 Wh2Frames[Samples[10]]; }
-        if (Samples[11]) { f32 AlphaRefFrames[Samples[11]]; }
-        if (Samples[12]) { f32 OutlineIdFrames[Samples[12]]; }
+        if (PositionSamples) { struct TVector3 PositionFrames[PositionSamples] <comment="Offset of the billboard from its bone, in game units.">; }
+        if (RotationSamples) { s32 RotationFrames[RotationSamples] <comment="Roll of the picture around the view direction: 65536 = one full turn. Only the first value is ever used.">; }
+        if (ScaleSamples) { struct TVector2 ScaleFrames[ScaleSamples] <comment="Width and height scale of the billboard. 1 = original size.">; }
+        if (OpacitySamples) { f32 OpacityFrames[OpacitySamples] <comment="Opacity: 0 = invisible, 1 = opaque.">; }
+        if (Uv1Samples) { struct TVector2 Uv1Frames[Uv1Samples] <comment="UV movement (U, V) of the first texture. Used for flipbooks and scrolling. Replaces UV0[0], UV0[1] of the material.">; }
+        if (Wh1Samples) { struct TVector2 Wh1Frames[Wh1Samples] <comment="UV scale (U, V) of the first texture, the size of the shown part. 1 = whole texture. Replaces UV0[2], UV0[3] of the material.">; }
+        if (BlendRateSamples) { f32 BlendRateFrames[BlendRateSamples] <comment="Mix amount of the two textures, 0-1. Replaces BlendRate of the material.">; }
+        if (BlendRate2Samples) { f32 BlendRate2Frames[BlendRate2Samples] <comment="Second mix amount, 0-1. Replaces BlendType of the material. Only works when BlendRate is also stored.">; }
+        if (GlareRateSamples) { f32 GlareRateFrames[GlareRateSamples] <comment="Glow (bloom) strength, 0-1. Replaces Glare of the material. Only works when BlendRate is also stored.">; }
+        if (Uv2Samples) { struct TVector2 Uv2Frames[Uv2Samples] <comment="UV movement (U, V) of the second texture. Replaces UV1[0], UV1[1] of the material.">; }
+        if (Wh2Samples) { struct TVector2 Wh2Frames[Wh2Samples] <comment="UV scale (U, V) of the second texture. Replaces UV1[2], UV1[3] of the material.">; }
+        if (AlphaRefSamples) { f32 AlphaRefFrames[AlphaRefSamples] <comment="Alpha cut-off, 0-255: pixels with alpha at or below it are not drawn. Replaces Alpha of the material.">; }
+        if (OutlineIdSamples) { f32 OutlineIdFrames[OutlineIdSamples] <comment="Outline group number, 0-255. No effect: the game replaces it with NU_outlineID of the model before drawing. 1 in all sampled files.">; }
     }
-} TNuccBillboard <optimize=false>;
+} TNuccBillboard <optimize=false, read=ReadTNuccBillboard>;
+
+string ReadTNuccBillboard(TNuccBillboard& value)
+{
+    local string str;
+    SPrintf(str, "%d frames, %.3f s", value.FrameCount, (float)value.FrameCount * value.FrameSize / 3000.0);
+    return str;
+}

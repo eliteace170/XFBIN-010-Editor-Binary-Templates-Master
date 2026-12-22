@@ -1,0 +1,57 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: meDecalParam.bt
+// Purpose: meDecalParam: decals placed by the CREATE_DECAL motion events. Record size 48.
+// S4: loader 1404B92A8, placement 140571ECC.
+//------------------------------------------------
+#ifndef CC2_MEDECALPARAM_BT
+#define CC2_MEDECALPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    uint32 DecalId <comment="Param 1 of motion events 268 and 269.">;
+    uint32 Padding;
+    TBinString TextureXfbin;
+    TBinString TextureName;
+    float OffsetX;
+    float OffsetY;
+    float OffsetZ;
+    float Width;
+    float Height;
+    float Rotation <comment="Degrees.">;
+} TMeDecal <read=ReadMeDecal, optimize=false>;
+
+string ReadMeDecal(TMeDecal &e)
+{
+    local string s;
+    SPrintf(s, "%u: %s", e.DecalId, ReadBinString(e.TextureName));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TMeDecal Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} meDecalParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+meDecalParam Data;
+#endif
+
+#endif // CC2_MEDECALPARAM_BT

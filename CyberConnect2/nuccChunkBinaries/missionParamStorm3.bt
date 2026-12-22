@@ -1,0 +1,94 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: missionParamStorm3.bt
+// Purpose: missionParamStorm3: missions (Storm 3 format).
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates) and from the Storm 3 code.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x1C (Storm 3), 0x20 (Connections) or 0x24 (Revolution).
+#ifndef CC2_MISSIONPARAMSTORM3_BT
+#define CC2_MISSIONPARAMSTORM3_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+// Record size of a missionParam table with 32-bit pointers: 0x1C (Storm 3), 0x20 (Connections)
+// or 0x24 (Revolution); 0 = another layout. pos = the size word of the chunk.
+int MissionStride32(int64 pos, uint32 size)
+{
+    local int i;
+    local int64 r;
+    local int64 v;
+    local int stride;
+    local int n;
+    local int fits;
+    local int k;
+    if (size < 16) return 0;
+    local int be = (ReadUByte(pos + 4) == 0);
+    if (be) n = ReadUByte(pos + 10) * 256 + ReadUByte(pos + 11);
+    else n = ReadUByte(pos + 8) + ReadUByte(pos + 9) * 256;
+    for (k = 0; k < 3; k++)
+    {
+        stride = 0x20;
+        if (k == 1) stride = 0x24;
+        if (k == 2) stride = 0x1C;
+        fits = (n > 0 && 12 + n * stride < size);
+        for (i = 0; i < n && fits; i++)
+        {
+            r = pos + 16 + i * stride;
+            if (be) v = ReadUByte(r) * (int64)16777216 + ReadUByte(r + 1) * (int64)65536 + ReadUByte(r + 2) * (int64)256 + ReadUByte(r + 3);
+            else v = ReadUByte(r + 3) * (int64)16777216 + ReadUByte(r + 2) * (int64)65536 + ReadUByte(r + 1) * (int64)256 + ReadUByte(r);
+            v = r + v;
+            if (v < pos + 16 + n * stride || v >= pos + 4 + size) fits = 0;
+            else if (v > pos + 16 + n * stride && ReadUByte(v - 1) != 0) fits = 0;
+        }
+        if (fits) return stride;
+    }
+    return 0;
+}
+
+typedef struct (int Stride)
+{
+    TBin32String MissionId;
+    int32 Rank;
+    TBin32String OutlineMessageId;
+    TBin32String ClientMessageId;
+    int32 RewardMoney;
+    TBin32String RewardItemId;
+    int32 RewardCount;
+    if (Stride >= 0x20) TBin32String PlaceMessageId;
+    if (Stride >= 0x24) int32 Param_20;
+} TMissionParamStorm3 <read=Read_TMissionParamStorm3, optimize=false>;
+
+string Read_TMissionParamStorm3(TMissionParamStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.MissionId), ReadBin32String(e.OutlineMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian(); // Revolution stores the same table little-endian
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    local int Stride <hidden=true> = MissionStride32(PayloadStart, Size);
+    local uint32 EntryIndex <hidden=true>;
+    if (Stride > 0)
+        for (EntryIndex = 0; EntryIndex < Count; EntryIndex++) TMissionParamStorm3 Entries(Stride) <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} missionParamStorm3 <optimize=false>;
+
+#ifndef XFBIN
+missionParamStorm3 MissionParamStorm3Data;
+#endif
+
+#endif

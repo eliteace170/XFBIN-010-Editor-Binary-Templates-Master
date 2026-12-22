@@ -3,67 +3,96 @@
 //
 //      File: nuccChunkFont.bt
 //   Authors: HydraBladeZ
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: NFH bitmap-font metadata followed by a NUT texture bank
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
 //   History: 
+//   1.2 - Glyph metrics, lookup table and all other fields decoded
 //------------------------------------------------
 
-// NSUNS3HD_NX Parse 0x71010DE490; NSUNS4_107 Parse 0x140A852B0.
-// Both convert NFH +0x04/+0x08, 256 words at +0x50, and CharacterCount
-// records of 0x20 bytes at +0x450. The original NFH typedef was never read.
-// Names and FontType are inherited interpretations, not established by Parse.
+// nuccChunkFont::Parse (NX 0x71010DE490, S4 0x140A852B0). Character lookup: NX 0x710105AD20.
+// Drawing and spacing: nuccFont2::DrawCore (NX 0x71010FFCDC). The metrics are standard
+// FreeType glyph metrics in 1/64 pixel.
 typedef struct
 {
-    u32 TextureID <format=hex, comment="Overwritten at load time with the allocated NUT texture ID.">;
-    u16 Field04;
-    u16 Field06;
-    u16 Field08;
-    u16 Field0A;
-    u16 Field0C;
-    u16 Field0E;
-    u16 Field10;
-    u16 Field12;
-    u8 Field14[12] <comment="Not endian-converted by the examined glyph helper; interpretation unknown.">;
-} TNuccFontGlyph <optimize=false>;
+    u32 TextureID <format=hex, comment="Texture the glyph is on. Replaced on loading with the ID of the texture bank below, so the stored value does not matter.">;
+    u16 TexU <comment="Left edge of the glyph image on the texture, in pixels.">;
+    u16 TexV <comment="Top edge of the glyph image on the texture, in pixels.">;
+    s16 BearingX <comment="Horizontal shift of the image from the pen position, in 1/64 pixel (64 = 1 pixel). Negative = to the left.">;
+    s16 BearingY <comment="Height of the image's top edge above the text baseline, in 1/64 pixel.">;
+    s16 AdvanceX <comment="Distance to the next character, in 1/64 pixel. Used when the text is set to proportional spacing.">;
+    s16 VertBearingX <comment="Horizontal shift for vertical text, in 1/64 pixel. Not used when drawing text.">;
+    s16 VertBearingY <comment="Vertical shift for vertical text, in 1/64 pixel. Not used when drawing text.">;
+    s16 VertAdvance <comment="Distance to the next character for vertical text, in 1/64 pixel. Not used when drawing text.">;
+    u8 Width <comment="Width of the glyph image in pixels. 0 = nothing to draw (space, line break).">;
+    u8 Height <comment="Height of the glyph image in pixels.">;
+    u16 CharCode <format=hex, comment="Unicode (UTF-16) code of the character. The glyph list must be sorted by this value.">;
+    u8 RowBefore <comment="Search helper: number of glyphs before this one with the same high byte in CharCode.">;
+    u8 RowAfter <comment="Search helper: number of glyphs after this one with the same high byte in CharCode.">;
+    u8 Unused1A[6] <comment="Never read by the game. 0, or leftover memory from the font tool.">;
+} TNuccFontGlyph <optimize=false, read=ReadTNuccFontGlyph>;
+
+string ReadTNuccFontGlyph(TNuccFontGlyph& value)
+{
+    local string str;
+    if (value.CharCode > 0x20 && value.CharCode < 0x7F)
+        SPrintf(str, "U+%04X '%c' %d x %d at %d, %d", value.CharCode, value.CharCode, value.Width, value.Height, value.TexU, value.TexV);
+    else
+        SPrintf(str, "U+%04X %d x %d at %d, %d", value.CharCode, value.Width, value.Height, value.TexU, value.TexV);
+    return str;
+}
 
 typedef struct(u32 dataSize)
 {
-    local u64 nfhStart = FTell();
-    char Magic[4];
-    u32 Field04 <comment="Used to initialize runtime font dimensions; old FontIndex name was unverified.">;
-    u32 CharacterCount;
-    u8 Field0C[4] <comment="Not endian-converted by the examined font parser.">;
-    char FontName[32];
-    char FontType[32];
-    u32 LookupTable[256] <comment="Fixed 256-word table at NFH +0x50; precise lookup semantics remain unverified.">;
+    local u64 nfhStart <hidden=true> = FTell();
+    char Magic[4] <comment="Font data tag, always NFH.">;
+    u32 FontSize <comment="Font size in pixels. Used as line height and full-width character width; half-width characters are half of it.">;
+    u32 CharacterCount <comment="Number of glyphs in the list below.">;
+    u8 Unused0C[4] <comment="Never read by the game.">;
+    char FontName[32] <comment="Name of the font the glyphs were made from. Information only, never read by the game.">;
+    char FontType[32] <comment="Style of that font, for example Regular or B (bold). Information only, never read by the game.">;
+    s32 LookupTable[256] <comment="One entry per high byte of a character code. Entry + low byte = glyph number where the search starts; small negatives are normal. Hugely negative = none.">;
     Assert((u64)CharacterCount * 32 <= dataSize - 0x450, "NFH glyph records exceed NFH size");
-    TNuccFontGlyph Glyph[CharacterCount] <optimize=false>;
+    TNuccFontGlyph Glyph[CharacterCount] <optimize=false, comment="One entry per character, sorted by character code. Unknown characters are drawn as =.">;
     if (FTell() < nfhStart + dataSize)
     {
-        u8 TrailingData[nfhStart + dataSize - FTell()];
+        u8 TrailingData[nfhStart + dataSize - FTell()] <comment="Bytes after the last glyph. Not present in stock files.">;
     }
-} TNuccNfh <optimize=false>;
+} TNuccNfh <optimize=false, read=ReadTNuccNfh>;
+
+string ReadTNuccNfh(TNuccNfh& value)
+{
+    local string str;
+    SPrintf(str, "%s %s, %d px, %d glyphs", value.FontName, value.FontType, value.FontSize, value.CharacterCount);
+    return str;
+}
 
 typedef struct
 {
-    u32 NFH_ChunkSize <comment="Exact byte length of the following font metadata blob.">;
-    u32 NUT_ChunkSize <comment="Exact byte length of the following NUT texture bank.">;
+    u32 NFH_ChunkSize <comment="Byte size of the glyph data (NFH) that follows.">;
+    u32 NUT_ChunkSize <comment="Byte size of the glyph texture (NUT) after the NFH.">;
     if (NFH_ChunkSize >= 0x450)
     {
-        TNuccNfh NFH(NFH_ChunkSize);
+        TNuccNfh NFH(NFH_ChunkSize) <comment="Which characters exist, where they are on the texture and how they are spaced.">;
     }
     else
     {
-        u8 NFH_Data[NFH_ChunkSize] <comment="Too short for the executable-verified NFH layout; preserved raw.">;
+        u8 NFH_Data[NFH_ChunkSize] <comment="Too short to be valid glyph data; shown as raw bytes.">;
     }
-    local u64 nutStart = FTell();
-    TNut TextureBank;
+    local u64 nutStart <hidden=true> = FTell();
+    TNut TextureBank <comment="Texture with the images of all glyphs.">;
     Assert(FTell() <= nutStart + NUT_ChunkSize, "NUT exceeds font texture-bank size");
     if (FTell() < nutStart + NUT_ChunkSize)
     {
-        u8 NUT_TrailingData[nutStart + NUT_ChunkSize - FTell()];
+        u8 NUT_TrailingData[nutStart + NUT_ChunkSize - FTell()] <comment="Bytes after the texture. Not present in stock files.">;
     }
-} TnuccFont <optimize=false>;
+} TnuccFont <optimize=false, read=ReadTnuccFont>;
+
+string ReadTnuccFont(TnuccFont& value)
+{
+    if (exists(value.NFH))
+        return ReadTNuccNfh(value.NFH);
+    return "";
+}

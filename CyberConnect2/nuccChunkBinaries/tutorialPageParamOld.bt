@@ -1,0 +1,75 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: tutorialPageParamOld.bt
+// Purpose: tutorialPageParam: tutorial pages in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3 and Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x1C (Storm3) or 0x18 (Revolution).
+#ifndef CC2_TUTORIALPAGEPARAMOLD_BT
+#define CC2_TUTORIALPAGEPARAMOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBin32String PageId;
+    int32 Param_04;
+    TBin32String MessageId;
+    TBin32String MessageId2;
+    TBin32String MessageIdPc;
+    TBin32String ImageFile;
+    TBin32String Image;
+} TTutorialPageParamOldStorm3 <read=Read_TTutorialPageParamOldStorm3, optimize=false>;
+
+string Read_TTutorialPageParamOldStorm3(TTutorialPageParamOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.PageId), ReadBin32String(e.MessageId));
+    return s;
+}
+
+typedef struct
+{
+    TBin32String PageId;
+    int32 Param_04;
+    TBin32String MessageId;
+    TBin32String MessageId2;
+    TBin32String ImageFile;
+    TBin32String Image;
+} TTutorialPageParamOldRevolution <read=Read_TTutorialPageParamOldRevolution, optimize=false>;
+
+string Read_TTutorialPageParamOldRevolution(TTutorialPageParamOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBin32String(e.PageId), ReadBin32String(e.MessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (ReadUByte(PayloadStart + 4) == 0 && OldTableFits(PayloadStart, Size, 0x1C, 0))
+        TTutorialPageParamOldStorm3 Entries[Count] <optimize=false>;
+    else if (ReadUByte(PayloadStart + 4) != 0 && OldTableFits(PayloadStart, Size, 0x18, 0))
+        TTutorialPageParamOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} tutorialPageParamOld <optimize=false>;
+
+#ifndef XFBIN
+tutorialPageParamOld TutorialPageParamOldData;
+#endif
+
+#endif

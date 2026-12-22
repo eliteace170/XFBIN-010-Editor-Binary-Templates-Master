@@ -1,0 +1,44 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: staffRollData.bt
+// Purpose: staffRollData: staff roll text (data_Storm4*, staffRoll).
+//------------------------------------------------
+// Command codes from ccUiStaffRollHD::AnalyzeBinary in Storm 3. Like the game, reading
+// stops at a text length above 1024. Many stock files end with the cut-off rest of an
+// older, longer file, which is shown as NotRead.
+#ifndef CC2_STAFFROLLDATA_BT
+#define CC2_STAFFROLLDATA_BT
+
+typedef enum <uint32>
+{
+    ROLL_CENTER = 0, ROLL_LEFT_COLUMN = 1, ROLL_RIGHT_COLUMN = 2, ROLL_HEADING = 3, ROLL_END_TIME = 4, ROLL_SPEED = 5
+} TRollCommand;
+
+typedef struct
+{
+    TRollCommand Command;
+    uint32 Length;
+    if (Length > 0) char Text[Length];
+} TRollLine <read=ReadRollLine, optimize=false>;
+string ReadRollLine(TRollLine &e)
+{
+    if (exists(e.Text)) return e.Text;
+    return "";
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    while (FTell() + 8 <= End && ReadUInt(FTell()) <= 5 && ReadUInt(FTell() + 4) <= 1024 && FTell() + 8 + ReadUInt(FTell() + 4) <= End)
+        TRollLine Line;
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} staffRollData <optimize=false>;
+
+#ifndef XFBIN
+staffRollData StaffRollDataData;
+#endif
+
+#endif

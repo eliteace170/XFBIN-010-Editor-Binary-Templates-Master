@@ -1,150 +1,89 @@
 //------------------------------------------------
-//--- 010 Editor v15.0 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: spTypesupport.bt
+// Purpose: spTypeSupportParam: tilt + jutsu (support type) moves. Record size 0xB0.
+// S4 loader: 140577240 ccPlayerSpTypeSupportManager::CreateParam.
 //------------------------------------------------
+#ifndef CC2_SPTYPESUPPORT_BT
+#define CC2_SPTYPESUPPORT_BT
 
-enum <int32> ActionModeFlag 
-    {
-        Left_Right = 0,   
-        AllDirections = 1,  
-             
-    };
-enum <int32> CharacterState 
-    {
-        Base = 0,   
-        TrueAwakening = 1,  
-        BaseAndTrueAwakening = 2,
-        InstantAwakening = 3,
-        BaseAndInstantAwakening = 4,
-        InstantAndTrueAwakening = 5,
-        AllStates = 6
-             
-    };
-string GetCharacterStateString(uint state)
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef enum <int32>
 {
-    if ( state == 0 ) return "Base";
-    else if ( state == 1 ) return "Awakening";
-    else if ( state == 2 ) return "Normal + Awakening";
-    else if ( state == 3 ) return "Instant Awakening";
-    else if ( state == 4 ) return "Base Mode & Instant Awakening";
-    else if ( state == 5 ) return "Instant Awakening & True Awakening";
-    else if ( state == 6 ) return "Base Mode & Instant Awakening & True Awakening";
-    else return "Unknown";
+    SPTYPE_LEFT_RIGHT = 0,
+    SPTYPE_ALL_DIRECTIONS = 1
+} TSpTypeDirection;
+
+typedef enum <int32>
+{
+    SPTYPE_BASE = 0,
+    SPTYPE_TRUE_AWAKENING = 1,
+    SPTYPE_BASE_AND_TRUE_AWAKENING = 2,
+    SPTYPE_INSTANT_AWAKENING = 3,
+    SPTYPE_BASE_AND_INSTANT_AWAKENING = 4,
+    SPTYPE_INSTANT_AND_TRUE_AWAKENING = 5,
+    SPTYPE_ALL_STATES = 6
+} TSpTypeState;
+
+typedef struct
+{
+    TBinString NameMessageId;
+    TBinBool OnGround;
+    TBinBool InAir;
+    int32 SpecialCondition;
+    int32 CostumeIndex;
+    int32 Unused1 <comment="Never read by the game.">;
+    int32 Unused2 <comment="Never read by the game.">;
+    uint64 Padding;
+} TSpTypeMove <read=ReadSpTypeMove, optimize=false>;
+
+string ReadSpTypeMove(TSpTypeMove &e)
+{
+    return ReadBinString(e.NameMessageId);
 }
 
 typedef struct
 {
-FSkip (0x128);
-BigEndian();
+    int32 CharacodeId;
+    TSpTypeDirection InputType;
+    TSpTypeState State;
+    uint32 Padding;
+    TSpTypeMove Up;
+    TSpTypeMove Down;
+    TSpTypeMove Left;
+    TSpTypeMove Right;
+} TSpTypeSupport <read=ReadSpTypeSupport, optimize=false>;
 
-
-uint size;
-LittleEndian();
-uint Version;
-uint Count;
-uint64 page;
-
-local int Pos;           
-local int i;
- 
-for (i = 0; i < Count; i++)
+string ReadSpTypeSupport(TSpTypeSupport &e)
 {
-    struct
-        {
-            
-            uint characodeId;
-            ActionModeFlag InputType;
-            CharacterState State;
-            
-            uint unk1;
-            uint64 Up_Direction;
-		    if (Up_Direction > 0)
-		    {
-			    Pos = FTell();
-			    FSeek(Pos + Up_Direction - 8);
-			    string Up_DirectionString;
-			    FSeek(Pos);
-		    }
-            uint EnableOnGround;
-            uint EnableInAir;
-            uint SpecialCondition;
-            float unkFloat1;
-            float unkFloat2;
-            float unkFloat3;
-            uint unk2;
-            uint unk3;
-            
-            
-            uint64 Down_Direction;
-		    if (Down_Direction > 0)
-		    {
-			    Pos = FTell();
-			    FSeek(Pos + Down_Direction - 8);
-			    string Down_DirectionString;
-			    FSeek(Pos);
-		    }
-            uint EnableOnGround;
-            uint EnableInAir;
-            uint SpecialCondition;
-            float unkFloat1;
-            float unkFloat2;
-            float unkFloat3;
-            uint unk2;
-            uint unk3;
-            
-            uint64 Left_Direction;
-		    if (Left_Direction > 0)
-		    {
-			    Pos = FTell();
-			    FSeek(Pos + Left_Direction - 8);
-			    string Left_DirectionString;
-			    FSeek(Pos);
-		    }
-            uint EnableOnGround;
-            uint EnableInAir;
-            uint SpecialCondition;
-            uint unk1;
-            uint unk2;
-            float unkFloat3;
-            uint unk3;
-            uint unk4;
-            
-            uint64 Right_Direction;
-		    if (Right_Direction > 0)
-		    {
-			    Pos = FTell();
-			    FSeek(Pos + Right_Direction - 8);
-			    string Right_DirectionString;
-			    FSeek(Pos);
-		    }
-            uint EnableOnGround;
-            uint EnableInAir;
-            uint SpecialCondition;
-            uint unk1;
-            uint unk2;
-            float unkFloat3;
-            uint unk3;
-            uint unk4;
-       
-       
-           
-            
-        }
-    spTypeSupportParamEntries <read = Str("Characode: %u  State: %s", characodeId, GetCharacterStateString(State))>;
-};
-
-
-
-        
-        
-        
+    local string s;
+    SPrintf(s, "Characode %d: %s", e.CharacodeId, EnumToString(e.State));
+    return s;
 }
-spTypesupport <optimize = false>;
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TSpTypeSupport Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} spTypesupport <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+spTypesupport Data;
+#endif
+
+#endif // CC2_SPTYPESUPPORT_BT

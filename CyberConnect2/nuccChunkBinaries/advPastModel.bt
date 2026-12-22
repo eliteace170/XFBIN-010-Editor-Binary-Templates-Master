@@ -1,0 +1,59 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advPastModel.bt
+// Purpose: advPastModel: past world model placement.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x20.
+#ifndef CC2_ADVPASTMODEL_BT
+#define CC2_ADVPASTMODEL_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Id;
+    float Param_04;
+    float Param_08;
+    float Param_0C;
+    float Param_10;
+    float Param_14;
+    float Param_18;
+    float Param_1C;
+} TAdvPastModel <read=Read_TAdvPastModel, optimize=false>;
+
+string Read_TAdvPastModel(TAdvPastModel &e)
+{
+    local string s;
+    SPrintf(s, "%d  %g  %g", e.Id, e.Param_04, e.Param_08);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvPastModel Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advPastModel <optimize=false>;
+
+#ifndef XFBIN
+advPastModel AdvPastModelData;
+#endif
+
+#endif

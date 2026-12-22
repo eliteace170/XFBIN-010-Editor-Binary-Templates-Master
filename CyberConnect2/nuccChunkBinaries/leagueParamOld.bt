@@ -1,0 +1,58 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: leagueParamOld.bt
+// Purpose: leagueParam: leagues in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x68 (Revolution).
+#ifndef CC2_LEAGUEPARAMOLD_BT
+#define CC2_LEAGUEPARAMOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Rank;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    TBin32String LeagueId;
+    TBin32String NameMessageId;
+    TBin32String BattleId[13] <optimize=false>;
+    int32 Param_44;
+    int32 Param_48;
+    int32 Param_4C;
+    int32 Unused_50[6] <comment="0 in every stock file.">;
+} TLeagueParamOldRevolution <read=Read_TLeagueParamOldRevolution, optimize=false>;
+
+string Read_TLeagueParamOldRevolution(TLeagueParamOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Rank, ReadBin32String(e.LeagueId), ReadBin32String(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (OldTableFits(PayloadStart, Size, 0x68, 8))
+        TLeagueParamOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} leagueParamOld <optimize=false>;
+
+#ifndef XFBIN
+leagueParamOld LeagueParamOldData;
+#endif
+
+#endif

@@ -1,0 +1,44 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: effectprmOld.bt
+// Purpose: effectprm: effects in the games before Storm 4.
+//------------------------------------------------
+// Seen in: Storm 3 (Revolution already uses the Storm 4 layout). Record size 0x48.
+#ifndef CC2_EFFECTPRMOLD_BT
+#define CC2_EFFECTPRMOLD_BT
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    uint32 EffectId;
+    uint32 Type;
+    char FilePath[32];
+    char AnimationName[32];
+    Assert(FTell() == EntryStart + 0x48, "Wrong record size");
+} TEffectPrmOld <read=Read_TEffectPrmOld, optimize=false>;
+
+string Read_TEffectPrmOld(TEffectPrmOld &e)
+{
+    local string s;
+    SPrintf(s, "%u: %s", e.EffectId, e.AnimationName);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0)
+        TEffectPrmOld Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} effectprmOld <optimize=false>;
+
+#ifndef XFBIN
+effectprmOld EffectprmOldData;
+#endif
+
+#endif

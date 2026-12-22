@@ -1,0 +1,54 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: masteryActionParam.bt
+// Purpose: masteryActionParam: mastery points by action.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0xC.
+#ifndef CC2_MASTERYACTIONPARAM_BT
+#define CC2_MASTERYACTIONPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Action;
+    int32 Point;
+    int32 Param_08;
+} TMasteryActionParam <read=Read_TMasteryActionParam, optimize=false>;
+
+string Read_TMasteryActionParam(TMasteryActionParam &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %d", e.Action, e.Point, e.Param_08);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TMasteryActionParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} masteryActionParam <optimize=false>;
+
+#ifndef XFBIN
+masteryActionParam MasteryActionParamData;
+#endif
+
+#endif

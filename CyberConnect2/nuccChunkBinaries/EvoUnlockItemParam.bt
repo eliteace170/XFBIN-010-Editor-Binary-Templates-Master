@@ -1,0 +1,52 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: EvoUnlockItemParam.bt
+// Purpose: EvoUnlockItemParam (Evolution mod only): unlocks and notifications. Record size 24.
+//------------------------------------------------
+#ifndef CC2_EVOUNLOCKITEMPARAM_BT
+#define CC2_EVOUNLOCKITEMPARAM_BT
+
+typedef enum <uchar>
+{
+    EVO_MONEY = 0x15,
+    EVO_COSTUME_OR_CHARACTER = 0x19,
+    EVO_COSTUME_MATERIAL = 0x1F,
+    EVO_TEAM_ULTIMATE = 0x20
+} TEvoUnlockType;
+
+typedef struct
+{
+    uchar Dlc <comment="0xFF resets the lock.">;
+    TEvoUnlockType UnlockType;
+    int16 CostumeOrPreset;
+    int32 Ryo <comment="-1 = notification.">;
+    char MessageId[16];
+} TEvoUnlockItem <read=ReadEvoUnlockItem, optimize=false>;
+
+string ReadEvoUnlockItem(TEvoUnlockItem &e)
+{
+    local string s;
+    SPrintf(s, "%s (%d)", e.MessageId, e.CostumeOrPreset);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Count;
+    if (Count > 0)
+        TEvoUnlockItem Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()] <comment="Unused bytes after the last entry.">;
+} EvoUnlockItemParam <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+EvoUnlockItemParam Data;
+#endif
+
+#endif // CC2_EVOUNLOCKITEMPARAM_BT

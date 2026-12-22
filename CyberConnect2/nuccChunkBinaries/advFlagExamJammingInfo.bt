@@ -1,0 +1,130 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advFlagExamJammingInfo.bt
+// Purpose: advFlagExamJammingInfo: flag exam jamming areas.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4 (Road to Boruto update). Version 1000. Record size 0x60.
+#ifndef CC2_ADVFLAGEXAMJAMMINGINFO_BT
+#define CC2_ADVFLAGEXAMJAMMINGINFO_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString Area1;
+    TBinString Area2;
+} TAdvFlagExamJammingInfo_arealink <read=Read_TAdvFlagExamJammingInfo_arealink, optimize=false>;
+
+string Read_TAdvFlagExamJammingInfo_arealink(TAdvFlagExamJammingInfo_arealink &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.Area1), ReadBinString(e.Area2));
+    return s;
+}
+
+typedef struct
+{
+    int32 Param_00;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    int64 Link1Offset <format=hex, comment="Relative to this field.">;
+    int64 Link2Offset <format=hex, comment="Relative to this field.">;
+    int64 Link3Offset <format=hex, comment="Relative to this field.">;
+    int64 Link4Offset <format=hex, comment="Relative to this field.">;
+    int64 Link5Offset <format=hex, comment="Relative to this field.">;
+    int64 Link6Offset <format=hex, comment="Relative to this field.">;
+    int64 Link7Offset <format=hex, comment="Relative to this field.">;
+    int64 Link8Offset <format=hex, comment="Relative to this field.">;
+    int64 Link9Offset <format=hex, comment="Relative to this field.">;
+    int64 Link10Offset <format=hex, comment="Relative to this field.">;
+    int32 Param_58;
+    int32 Param_5C;
+    local int64 RecordEnd <hidden=true> = FTell();
+    if (Link1Offset != 0)
+    {
+        FSeek(startof(Link1Offset) + Link1Offset);
+        TAdvFlagExamJammingInfo_arealink Link1 <optimize=false>;
+    }
+    if (Link2Offset != 0)
+    {
+        FSeek(startof(Link2Offset) + Link2Offset);
+        TAdvFlagExamJammingInfo_arealink Link2 <optimize=false>;
+    }
+    if (Link3Offset != 0)
+    {
+        FSeek(startof(Link3Offset) + Link3Offset);
+        TAdvFlagExamJammingInfo_arealink Link3 <optimize=false>;
+    }
+    if (Link4Offset != 0)
+    {
+        FSeek(startof(Link4Offset) + Link4Offset);
+        TAdvFlagExamJammingInfo_arealink Link4 <optimize=false>;
+    }
+    if (Link5Offset != 0)
+    {
+        FSeek(startof(Link5Offset) + Link5Offset);
+        TAdvFlagExamJammingInfo_arealink Link5 <optimize=false>;
+    }
+    if (Link6Offset != 0)
+    {
+        FSeek(startof(Link6Offset) + Link6Offset);
+        TAdvFlagExamJammingInfo_arealink Link6 <optimize=false>;
+    }
+    if (Link7Offset != 0)
+    {
+        FSeek(startof(Link7Offset) + Link7Offset);
+        TAdvFlagExamJammingInfo_arealink Link7 <optimize=false>;
+    }
+    if (Link8Offset != 0)
+    {
+        FSeek(startof(Link8Offset) + Link8Offset);
+        TAdvFlagExamJammingInfo_arealink Link8 <optimize=false>;
+    }
+    if (Link9Offset != 0)
+    {
+        FSeek(startof(Link9Offset) + Link9Offset);
+        TAdvFlagExamJammingInfo_arealink Link9 <optimize=false>;
+    }
+    if (Link10Offset != 0)
+    {
+        FSeek(startof(Link10Offset) + Link10Offset);
+        TAdvFlagExamJammingInfo_arealink Link10 <optimize=false>;
+    }
+    FSeek(RecordEnd);
+} TAdvFlagExamJammingInfo <read=Read_TAdvFlagExamJammingInfo, optimize=false>;
+
+string Read_TAdvFlagExamJammingInfo(TAdvFlagExamJammingInfo &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %d", e.Param_00, e.Param_58, e.Param_5C);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvFlagExamJammingInfo Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advFlagExamJammingInfo <optimize=false>;
+
+#ifndef XFBIN
+advFlagExamJammingInfo AdvFlagExamJammingInfoData;
+#endif
+
+#endif

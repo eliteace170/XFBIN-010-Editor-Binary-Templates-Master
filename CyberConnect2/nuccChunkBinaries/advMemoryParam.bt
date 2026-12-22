@@ -1,0 +1,60 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advMemoryParam.bt
+// Purpose: advMemoryParam: adventure memory fragments.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4, Storm 4 (Road to Boruto update). Version 1000. Record size 0x40.
+#ifndef CC2_ADVMEMORYPARAM_BT
+#define CC2_ADVMEMORYPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Category;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    TBinString MemoryId;
+    TBinString OutlineMessageId;
+    TBinString PlaceMessageId;
+    TBinString BattleId;
+    TBinString Param_28;
+    TBinString Image;
+    TBinString RewardItemId;
+} TAdvMemoryParam <read=Read_TAdvMemoryParam, optimize=false>;
+
+string Read_TAdvMemoryParam(TAdvMemoryParam &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Category, ReadBinString(e.MemoryId), ReadBinString(e.OutlineMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvMemoryParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advMemoryParam <optimize=false>;
+
+#ifndef XFBIN
+advMemoryParam AdvMemoryParamData;
+#endif
+
+#endif

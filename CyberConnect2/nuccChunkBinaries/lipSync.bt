@@ -1,0 +1,47 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: lipSync.bt
+// Purpose: lipSync: mouth curves of the event voices (data/pt/LipSync).
+//------------------------------------------------
+// Seen in: Storm 3, Revolution. Version 1000, big-endian. Two floats per key; their
+// meaning follows from the values (time in seconds, how far the mouth is open).
+#ifndef CC2_LIPSYNC_BT
+#define CC2_LIPSYNC_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct { float Time; float Open; } TLipSyncKey <read=ReadLipSyncKey>;
+string ReadLipSyncKey(TLipSyncKey &e)
+{
+    local string s;
+    SPrintf(s, "%g s: %g", e.Time, e.Open);
+    return s;
+}
+
+// A big-endian table with nothing but 8-byte keys. pos = the size word.
+int LipSyncCheck(int64 pos, uint32 size)
+{
+    if (size < 24 || ReadUByte(pos + 4) != 0 || ReadUByte(pos + 5) != 0 || ReadUByte(pos + 6) != 3 || ReadUByte(pos + 7) != 0xE8) return 0;
+    if (ReadUByte(pos + 12) != 0 || ReadUByte(pos + 13) != 0 || ReadUByte(pos + 14) != 0 || ReadUByte(pos + 15) != 4) return 0;
+    if (ReadUByte(pos + 16) > 0x44) return 0; // the first time is a small positive float
+    return OldTableFits(pos, size, 8, -1);
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this size field.">;
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex>;
+    if (Count > 0) TLipSyncKey Keys[Count];
+    LittleEndian();
+} lipSync <optimize=false>;
+
+#ifndef XFBIN
+lipSync LipSyncData;
+#endif
+
+#endif

@@ -3,25 +3,29 @@
 //
 //      File: nuccChunkModelVertex.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkModelVertex data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Fields explained
 //------------------------------------------------
 
 #include "/../include.h"
 
+// Morph target shape: a complete second mesh, listed by nuccChunkMorphModel.
+// Parse NX 0x71010E4D78 reads the size and the NUD; FinalizeParsing 0x71010E4E04 loads it as a model
+// whose index nuccMorphModel::Initialize (NX 0x71011141F8) stores as the target.
 typedef struct
 {
-    u32 NudSize;
+    u32 NudSize <comment="Size in bytes of the mesh data that follows. Always the rest of the chunk.">;
 
     #ifdef NUD
         FPushBase();
         {
-            struct TNud Nud;
+            struct TNud Nud <comment="Shape the base model morphs into. Must have the same meshes and vertex order as the base; only the vertices are used.">;
         }
         FPopBase();
     #else
-        u8 Data[NudSize];
+        u8 Data[NudSize] <comment="Raw NUD mesh data of the morph target.">;
     #endif
 } TNuccModelVertex;

@@ -1,0 +1,32 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: separam.bt
+// Purpose: separam: the sound name lists and the first cue ID of each.
+//------------------------------------------------
+#ifndef CC2_SEPARAM_BT
+#define CC2_SEPARAM_BT
+
+typedef struct
+{
+    char ListName[32];
+    uint32 FirstId <format=hex>;
+} TSeList <read=ReadSeList>;
+string ReadSeList(TSeList &e) { return e.ListName; }
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint16 Count;
+    if (Count > 0) TSeList Lists[Count];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} separam <optimize=false>;
+
+#ifndef XFBIN
+separam SeparamData;
+#endif
+
+#endif

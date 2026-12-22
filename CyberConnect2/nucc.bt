@@ -31,14 +31,14 @@
 // Shared page-local index wrappers used by several chunk templates.
 typedef struct(u32 pageStart)
 {
-    local u32 PageStart = pageStart;
-    u32 Index;
+    local u32 PageStart <hidden=true> = pageStart;
+    u32 Index <comment="Page-local chunk slot: ChunkMapIndices[page start + this value] is the number of the ChunkMaps entry it points to.">;
 } TXfbinChunkIndexU32 <optimize=false, read=ReadTXfbinChunkIndexU32Struct>;
 
 typedef struct(u32 pageStart)
 {
-    local u32 PageStart = pageStart;
-    s32 Index;
+    local u32 PageStart <hidden=true> = pageStart;
+    s32 Index <comment="Page-local chunk slot: ChunkMapIndices[page start + this value] is the number of the ChunkMaps entry. -1 = none.">;
 } TXfbinChunkIndexS32 <optimize=false, read=ReadTXfbinChunkIndexS32Struct>;
 
 string ReadTXfbinChunkIndexU32Struct(TXfbinChunkIndexU32& value)
@@ -59,3 +59,10 @@ string ReadTXfbinChunkIndexS32Struct(TXfbinChunkIndexS32& value)
 #include "nuccChunkCoord.bt"
 #include "nuccChunkClump.bt"
 #include "nuccChunkModelHit.bt"
+#include "nuccChunkAmbient.bt"
+#include "nuccChunkCamera.bt"
+#include "nuccChunkLightDirc.bt"
+#include "nuccChunkLightPoint.bt"
+#include "nuccChunkMorphPrimitive.bt"
+#include "nuccChunkSprite.bt"
+#include "nuccChunkSpriteAnm.bt"

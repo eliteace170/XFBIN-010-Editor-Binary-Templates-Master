@@ -1,0 +1,54 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkCamera.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: Projection type and starting field of view of a camera
+//  Category: 
+// File Mask: 
+//  ID Bytes: 
+//   History: 
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// NX nuccChunkCamera::Parse 0x71010DBD30, S4 0x140A80B20. The file holds no position or
+// rotation: the camera starts at the origin and the animation moves it.
+// nuccAnmCtrlCamera::SetKey 0x7101157AA0: curve 0 = position, 1 = rotation, 2 = field of view.
+// nuccView::Build 0x710113B9AC: bit 0 picks nummViewOrtho, else nummViewFrustum with
+// tan(FieldOfView / 2) measured over the screen WIDTH.
+string NuccCameraFlagNames( u32& flags )
+{
+    local string str = "Perspective camera (3D, uses FieldOfView). ";
+    if ( flags & 1 ) str = "0x1 = orthographic camera (flat 2D view for menus, FieldOfView ignored). ";
+    if ( flags & 2 ) str += "0x2 = Unknown: set in a few Storm 3 cutscenes, no use found in the game. ";
+    if ( flags & 0xFFFFFFFC ) str += "Other bits: Unknown, never seen in stock files. ";
+    str += "Bit mask: 0 = perspective, 0x1 = orthographic";
+    return str;
+}
+
+typedef struct
+{
+    if ( parentof(this).Version > 0x71 )
+    {
+        u32 Flags <format=hex, comment=NuccCameraFlagNames>;
+        f32 FieldOfView <comment="Horizontal view angle in degrees; smaller = zoomed in, 45 is common. Starting value: the camera animation replaces it.">;
+    }
+    else
+    {
+        u8 UnreadData[parentof(this).Size] <comment="Ignored: for versions up to 0x71 the game reads nothing and uses a perspective camera with a 45 degree view.">;
+    }
+} TNuccCamera <read=ReadTNuccCamera>;
+
+string ReadTNuccCamera( TNuccCamera& value )
+{
+    local string str = "Perspective, 45 degrees (default)";
+    if ( exists( value.FieldOfView ) )
+    {
+        if ( value.Flags & 1 ) str = "Orthographic (2D)";
+        else SPrintf( str, "Perspective, %.2f degrees wide", value.FieldOfView );
+    }
+    return str;
+}

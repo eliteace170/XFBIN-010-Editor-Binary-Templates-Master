@@ -1,0 +1,72 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: tournamentParam.bt
+// Purpose: tournamentParam: tournaments.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates) and from the Storm 3 code.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x60.
+#ifndef CC2_TOURNAMENTPARAM_BT
+#define CC2_TOURNAMENTPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Type;
+    int32 Rank;
+    TBin32String TournamentId;
+    TBin32String NameMessageId;
+    int32 CharacterId;
+    int32 Costume;
+    int32 Unused_18 <comment="0 in every stock file.">;
+    int32 CpuLevel;
+    int32 Support1CharacterId;
+    int32 Support1Costume;
+    int32 Unused_28 <comment="0 in every stock file.">;
+    int32 Support1Type;
+    int32 Support2CharacterId;
+    int32 Support2Costume;
+    int32 Unused_38 <comment="0 in every stock file.">;
+    int32 Support2Type;
+    TBin32String Stage;
+    int32 RewardMoney;
+    int32 Param_48;
+    int32 Param_4C;
+    int32 Param_50;
+    int32 Param_54;
+    int32 Param_58;
+    int32 Param_5C;
+} TTournamentParam <read=Read_TTournamentParam, optimize=false>;
+
+string Read_TTournamentParam(TTournamentParam &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Type, ReadBin32String(e.TournamentId), ReadBin32String(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian(); // Revolution stores the same table little-endian
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TTournamentParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} tournamentParam <optimize=false>;
+
+#ifndef XFBIN
+tournamentParam TournamentParamData;
+#endif
+
+#endif

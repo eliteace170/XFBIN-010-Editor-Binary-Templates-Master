@@ -1,0 +1,310 @@
+//------------------------------------------------------------
+// 010 Editor v15.0 Binary Template
+// File: playerDecalSetting.bt
+// File Mask: playerDecalSetting.xfbin
+// Purpose: Player damage/mud decal settings (NSUNS4, x64 LE).
+// Scope: supplied playerDecalSetting.xfbin and NSUNS4.exe only.
+// Supports the full NUCC container and the original template's
+// extracted nuccChunkBinary payload (BE size + LE table).
+//
+// Reverse-engineering notes (preferred image base 0x140000000):
+// 0x1405735EC = ccPlayerDecalSettingParamManager table loader.
+// 0x140573712 = resolve relative pointer at table header +0x08.
+// 0x140573762..0x1405737BF = copy exactly 0x44 bytes per entry,
+//   insert by first DWORD, advance by 0x44, repeat signed count.
+// 0x140573830 = find named character table in playerDecalSetting;
+//   fallback lookup is the literal "default_decalSetting".
+// 0x140571EFC = ccPlayerDamageDecalManager creation path.
+// 0x140572580 = update existing decal using bone transform.
+// 0x140573B3C = bone ID -> name (table at 0x1414A43A0).
+// 0x1404CD914 = submit initial parameters to decal renderer.
+// 0x140A296B0 = construct projection bounding volume.
+// Names are descriptive, not recovered source member names.
+// Unused1-4 are never read by Storm 4 or Connections.
+// Also included by nuccChunkBinary.bt; the container part below then stays off.
+//------------------------------------------------------------
+
+#ifndef CC2_PLAYER_DECAL_SETTING_BT
+#define CC2_PLAYER_DECAL_SETTING_BT
+
+typedef enum <int> {
+    BONE_INVALID = -1,
+    L_ARM_BONE02 = 0,
+    L_ARM_BONE03 = 1,
+    L_ARM_BONE04 = 2,
+    L_ARM_BONE05 = 3,
+    R_ARM_BONE02 = 4,
+    R_ARM_BONE03 = 5,
+    R_ARM_BONE04 = 6,
+    R_ARM_BONE05 = 7,
+    L_FOOT_BONE01 = 8,
+    L_FOOT_BONE02 = 9,
+    L_FOOT_BONE03 = 10,
+    L_FOOT_BONE04 = 11,
+    R_FOOT_BONE01 = 12,
+    R_FOOT_BONE02 = 13,
+    R_FOOT_BONE03 = 14,
+    R_FOOT_BONE04 = 15,
+    HEAD = 16,
+    SPINE = 17,
+    HEAD1 = 18,
+    SPINE1 = 19
+} BONE_ID;
+
+typedef enum <int> {
+    DECAL_INVALID = -1,
+    BODY_DAMAGE = 0, // 1cmnbody_dmg_t1
+    MUD = 1          // 1cmnmud
+} DECAL_TEXTURE;
+
+// Bone-matrix axes, not absolute world directions.
+// 0x14057208F and 0x1405725E1 select the following vectors.
+// 0x140A0F2A0 -> 0x1401BF2C0 extracts Y basis.
+// 0x140A0F310 -> 0x1401BF2E0 extracts Z basis.
+// 0x140A04740 negates the selected vector.
+typedef enum <int> {
+    DIRECTION_INVALID = -1,
+    NEGATIVE_BONE_Y = 0,
+    POSITIVE_BONE_Y = 1,
+    NEGATIVE_BONE_Z = 2,
+    POSITIVE_BONE_Z = 3
+} DECAL_DIRECTION;
+
+typedef struct {
+    float X;
+    float Y;
+    float Z;
+} DECAL_VEC3;
+
+typedef struct {
+    int EntryID;                    // +0x00: key in per-character map; original entry
+    BONE_ID BoneID;                 // +0x04: original unk1; exact 20-name bone lookup
+    DECAL_TEXTURE TextureType;      // +0x08: original unk2; texture switch at 0x140571FC4
+    DECAL_DIRECTION Direction;      // +0x0C: original unk3; projection direction from bone basis
+
+    DECAL_VEC3 PositionOffset;            // +0x10..0x18: original unk4..6
+                                    // Added to bone translation at creation (0x14057207F).
+                                    // Update path transforms offset by bone orientation
+                                    // (0x140572660..0x140572689) before adding translation.
+
+    float Unused1;               // +0x1C: original unk7; always 0 in normal records
+    float Unused2;               // +0x20: original unk8; 0.01/0.02/0.05/0.12 observed
+                                    // Not the scale used by the traced creation path.
+    float TextureScale;             // +0x24: original unk9; same factor for U/V dimensions.
+                                    // 0x14057226E -> 0x140A2A180 duplicates scalar to vec2.
+                                    // 0x1404CDA2E -> 0x140A29640 stores scale pair.
+                                    // 0x140A297CB: halfWidth = textureWidth * scale * 0.5
+                                    //               halfHeight = textureHeight * scale * 0.5
+                                    // (half extents of the projection volume).
+    float Unused3;               // +0x28: original unk10; always 0 in normal records
+
+    float RotationXDegrees;         // +0x2C: original unk11; X-axis rotation at creation
+    float RotationYDegrees;         // +0x30: original unk12; Y-axis rotation at creation
+                                    // Also adjusts reference direction on update for modes 0/1.
+    float RotationZDegrees;         // +0x34: original unk13; Z-axis rotation at creation
+                                    // Also adjusts reference direction on update for modes 2/3.
+                                    // 0x14057211B..0x140572238 applies Z, Y, X matrices.
+                                    // Degrees converted using PI/180 (0x1412FAF10, 0x140EEB5D0).
+                                    // Rotation matrix functions: X=0x140A0E630,
+                                    // Y=0x140A0E680, Z=0x140A0E6D0.
+
+    float ProjectionDepthStart;     // +0x38: original unk14; renderer depth endpoint A
+    float ProjectionDepthEnd;       // +0x3C: original unk15; renderer depth endpoint B
+                                    // 0x140572253 -> 0x1404CDA39 -> 0x140A292E0.
+                                    // Projection extrusion = End - Start (0x140A297E3).
+                                    // This is geometry, not a time/lifetime range.
+    float Unused4;               // +0x40: original unk16; always 1.0 in normal records.
+                                    // Copied by loader, never read.
+} DECAL_SETTING_ENTRY <read=ReadDecalEntry>;
+
+string ReadDecalEntry(DECAL_SETTING_ENTRY &e)
+{
+    string s;
+    string texture;
+    if (e.TextureType == BODY_DAMAGE) texture = "damage";
+    else if (e.TextureType == MUD) texture = "mud";
+    else texture = "unknown texture";
+    SPrintf(s, "ID %d | %s | %s", e.EntryID, EnumToString(e.BoneID), texture);
+    return s;
+}
+
+// File-specific exception, NOT a second runtime record type proven by EXE.
+// default_dmg_decalSetting and default_mud_decalSetting both have
+// version=1000, count=22, pointer=8, and precisely 22 * 0x40 bytes.
+// Every one of their 44 records is byte-identical. First 4 ints=-1;
+// floats = 0,0,0,0,0.02,0.05,0,0,0,0,1,20.
+// The normal executable loader still uses 0x44 stride; it does not
+// establish an alternate 0x40 format. Do not interpret these fields
+// as normal live parameters or extend the read beyond the chunk.
+typedef struct {
+    int EntryID;
+    int BoneID;
+    int TextureType;
+    int Direction;
+    DECAL_VEC3 OffsetLike;
+    float Unused1;
+    float Unused2;
+    float Unknown_24;
+    float Unused3;
+    float Unknown_2C;
+    float Unknown_30;
+    float Unknown_34;
+    float Unknown_38;
+    float Unknown_3C;
+} DEFAULT_PLACEHOLDER_ENTRY;
+
+typedef struct {
+    BigEndian();
+    uint BinarySize;                // original size: byte length of LE table below
+    local int64 TableStart = FTell();
+    local int64 TableEnd = TableStart + BinarySize;
+    Assert(TableEnd <= FileSize(), "Truncated decal binary payload");
+    LittleEndian();
+    uint Version;                   // 1000 in every supplied table
+    int Count;                      // signed count per executable (0x14057371E)
+    uint64 EntryRelativeOffset <format=hex>; // original type: NOT a decal type
+                                    // relative to this field's own address (+0x08).
+                                    // 0x140AAFA50 simply returns fieldAddress + offset.
+                                    // Value 8 places records immediately after header.
+    Assert(Count >= 0, "Negative decal count");
+    local int64 EntryStart = TableStart + 8 + EntryRelativeOffset;
+    Assert(EntryStart >= FTell() && EntryStart <= TableEnd, "Invalid decal entry pointer");
+    if (EntryStart > FTell())
+        ubyte BeforeEntries[EntryStart - FTell()];
+    local int64 EntryBytes = TableEnd - EntryStart;
+    if (EntryBytes == (int64)Count * 0x44) {
+        if (Count > 0)
+            DECAL_SETTING_ENTRY DecalSettingEntries[Count] <optimize=false>;
+    }
+    else if (Count == 22 && EntryBytes == (int64)Count * 0x40) {
+        DEFAULT_PLACEHOLDER_ENTRY DefaultPlaceholderEntries[Count] <optimize=false>;
+    }
+    else {
+        // Preserve unrecognized layout rather than running into next page.
+        if (EntryBytes > 0)
+            ubyte UnrecognizedEntryData[EntryBytes];
+    }
+    Assert(FTell() == TableEnd, "Decal payload size mismatch");
+    BigEndian();
+} DECAL_TABLE;
+
+#ifndef XFBIN
+// NUCC metadata below is limited to the layout observed in this XFBIN.
+// All indices and chunk framing are big endian; binary data is LE.
+typedef struct {
+    string Value;
+} NUCC_STRING <read=ReadNuccString>;
+
+string ReadNuccString(NUCC_STRING &s) { return s.Value; }
+
+typedef struct {
+    uint TypeIndex;
+    uint PathIndex;
+    uint NameIndex;
+} CHUNK_MAP;
+
+typedef struct {
+    uint PayloadSize;
+    uint PageLocalIndex;
+    ushort Version;
+    ushort Flags <format=hex>;       // 0x1800 on page chunks in this file
+} CHUNK_HEADER;
+
+// Names are resolved from this file's NUCC index before each page is read.
+local string CurrentTableName;
+local string CurrentTablePath;
+
+typedef struct {
+    local string TableName = CurrentTableName;
+    local string TablePath = CurrentTablePath;
+    CHUNK_HEADER NullChunk;
+    Assert(NullChunk.PayloadSize == 0 && NullChunk.PageLocalIndex == 0,
+           "Unexpected null chunk");
+    CHUNK_HEADER BinaryChunk;
+    Assert(BinaryChunk.PageLocalIndex == 1, "Unexpected decal binary chunk index");
+    local int64 BinaryEnd = FTell() + BinaryChunk.PayloadSize;
+    Assert(BinaryChunk.PayloadSize >= 20, "Decal binary chunk too small");
+    Assert(ReadUInt(FTell()) == BinaryChunk.PayloadSize - 4,
+           "Binary size disagrees with NUCC chunk size");
+    DECAL_TABLE Table;
+    Assert(FTell() == BinaryEnd, "Binary chunk end mismatch");
+    CHUNK_HEADER PageChunk;
+    Assert(PageChunk.PayloadSize == 8 && PageChunk.PageLocalIndex == 2,
+           "Unexpected page chunk");
+    uint PageMapCount;
+    uint PageReferenceCount;
+    Assert(PageMapCount == 4 && PageReferenceCount == 0,
+           "Unexpected decal page map layout");
+} DECAL_PAGE <read=ReadDecalPage>;
+
+string ReadDecalPage(DECAL_PAGE &p) { return p.TableName; }
+
+BigEndian();
+if (ReadUInt(0) == 0x4E554343) {
+    struct {
+        char Magic[4];               // NUCC
+        uint ContainerVersion;       // 0x79
+        uint Unknown_08;
+        uint Unknown_0C;
+        uint IndexSize;              // observed 0x3CE4; index end = 0x1C + IndexSize
+        uint Unknown_14;             // observed 3
+        ushort ChunkVersion;         // 0x79
+        ushort Unknown_1A;
+        uint TypeCount;
+        uint TypeStringBytes;
+        uint PathCount;
+        uint PathStringBytes;
+        uint NameCount;
+        uint NameStringBytes;
+        uint MapCount;
+        uint MapBytes;
+        uint MapIndexCount;
+        uint ReferenceCount;         // zero in supplied file; references not required
+    } Header;
+    Assert(Header.ReferenceCount == 0, "Unexpected references in playerDecalSetting index");
+    local int64 IndexEnd = 0x1C + Header.IndexSize;
+    local int64 StringsEnd = FTell() + Header.TypeStringBytes;
+    NUCC_STRING ChunkTypes[Header.TypeCount] <optimize=false>;
+    Assert(FTell() == StringsEnd, "Type string table mismatch");
+    StringsEnd = FTell() + Header.PathStringBytes;
+    NUCC_STRING ChunkPaths[Header.PathCount] <optimize=false>;
+    Assert(FTell() == StringsEnd, "Path string table mismatch");
+    StringsEnd = FTell() + Header.NameStringBytes;
+    NUCC_STRING ChunkNames[Header.NameCount] <optimize=false>;
+    Assert(FTell() == StringsEnd, "Name string table mismatch");
+    if (FTell() % 4 != 0)
+        ubyte IndexAlignment[4 - FTell() % 4];
+    Assert(Header.MapBytes == Header.MapCount * 12, "Chunk map size mismatch");
+    CHUNK_MAP ChunkMaps[Header.MapCount];
+    uint ChunkMapIndices[Header.MapIndexCount];
+    Assert(FTell() == IndexEnd, "Index end mismatch");
+
+    // Every page here is Null, Binary, Page. Each page has four map
+    // indices (Null, Binary, Page, Index); the Index entry is metadata.
+    // Resolve each binary's own name/path, not inferred character IDs.
+    CHUNK_HEADER InitialNullChunk;
+    Assert(InitialNullChunk.PayloadSize == 0 && InitialNullChunk.PageLocalIndex == 0,
+           "Unexpected initial null chunk");
+    local uint PageMapBase = 0;
+    while (PageMapBase < Header.MapIndexCount) {
+        Assert(PageMapBase + 4 <= Header.MapIndexCount, "Incomplete page map");
+        local uint MapIndex = ChunkMapIndices[PageMapBase + 1];
+        Assert(MapIndex < Header.MapCount, "Invalid chunk map index");
+        local uint NameIndex = ChunkMaps[MapIndex].NameIndex;
+        local uint PathIndex = ChunkMaps[MapIndex].PathIndex;
+        Assert(NameIndex < Header.NameCount && PathIndex < Header.PathCount,
+               "Invalid decal chunk name/path index");
+        CurrentTableName = ChunkNames[NameIndex].Value;
+        CurrentTablePath = ChunkPaths[PathIndex].Value;
+        DECAL_PAGE DecalPage <optimize=false>;
+        PageMapBase += 4;
+    }
+    Assert(FTell() == FileSize(), "Unexpected bytes after final page");
+}
+else {
+    // Original template usage: extracted nuccChunkBinary payload.
+    DECAL_TABLE Table;
+}
+#endif // XFBIN
+
+#endif // CC2_PLAYER_DECAL_SETTING_BT

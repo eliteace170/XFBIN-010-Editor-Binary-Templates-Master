@@ -1,0 +1,70 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkMorphPrimitive.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: Shape morph of an effect mesh: base mesh plus weighted target shapes
+//  Category: 
+// File Mask: 
+//  ID Bytes: 
+//   History: 
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// Same idea as nuccChunkMorphModel, but for the simple effect meshes stored in
+// nuccChunkModelPrimitiveBatch / nuccChunkPrimitiveVertex.
+// NX nuccChunkMorphPrimitive::Parse 0x71010E51B8, S4 0x140A78DF0.
+// Morph 0x7101115074, S4 0x140AA8AF0: position = base + sum of weight x (target - base). Colors
+// and UVs stay those of the base mesh; the normal slot is filled with the unmorphed base
+// position (the engine calls this morph Distortion). Target normals, colors and UVs are ignored.
+// Only the first 4 targets with a weight above 0 are used (Modify 0x7101114E10).
+string NuccMorphPrimitiveFlagNames( u32& flags )
+{
+    local string str = "0x1 missing: no morph code is created, and drawing the mesh would probably crash the game. ";
+    if ( flags & 1 ) str = "0x1 = morph the vertices (only for vertex format 0, 64 bytes per vertex). ";
+    if ( flags & 0xFFFFFFFE ) str += "Other bits: Unknown, never tested by the game. ";
+    str += "1 in every file checked";
+    return str;
+}
+
+typedef struct( u32 pageStart )
+{
+    local u32 PageStart <hidden=true> = pageStart;
+    u32 TargetVertexIndex <read=ReadTXfbinChunkIndexU32(this, parentof(this).PageStart), comment="nuccChunkPrimitiveVertex with the target positions. Needs as many vertices as the base mesh, in the same order.">;
+    f32 Weight <comment="How far the mesh moves to this shape: 0 = base, 1 = target. Starting value: the Morph animation curve of this target replaces it.">;
+    u32 Unused08 <format=hex, comment="Unused: the game reads it and throws it away. 0 in every file checked.">;
+} TMorphPrimitiveTarget <optimize=false, read=ReadTMorphPrimitiveTarget>;
+
+string ReadTMorphPrimitiveTarget( TMorphPrimitiveTarget& value )
+{
+    local string str;
+    SPrintf( str, "%s, weight %.3f", ReadTXfbinChunkIndexU32( value.TargetVertexIndex, value.PageStart ), value.Weight );
+    return str;
+}
+
+typedef struct
+{
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(this)).pageStart;
+
+    u16 TargetCount <comment="Number of target shapes listed below. 1 in every file checked.">;
+    u16 Unused02 <format=hex, comment="Unused: the game reads it and throws it away. 0 in every file checked.">;
+    u32 Flags <format=hex, comment=NuccMorphPrimitiveFlagNames>;
+
+    u32 BasePrimitiveBatchIndex <read=ReadTXfbinChunkIndexU32(this, parentof(this).PageStartForRead), comment="nuccChunkModelPrimitiveBatch: the visible mesh whose shape is changed.">;
+    f32 UnusedBaseWeight <comment="Unused: weight of the base mesh, read and thrown away by the game. 1 in every file checked.">;
+
+    if ( TargetCount > 0 )
+    {
+        struct TMorphPrimitiveTarget Targets( PageStartForRead )[TargetCount] <optimize=false, comment="Target shapes. Their order is the curve order in the Morph animation entry.">;
+    }
+} TNuccMorphPrimitive <optimize=false, read=ReadTNuccMorphPrimitive>;
+
+string ReadTNuccMorphPrimitive( TNuccMorphPrimitive& value )
+{
+    local string str;
+    SPrintf( str, "Morph of %s, %u target(s)", ReadTXfbinChunkIndexU32( value.BasePrimitiveBatchIndex, value.PageStartForRead ), value.TargetCount );
+    return str;
+}

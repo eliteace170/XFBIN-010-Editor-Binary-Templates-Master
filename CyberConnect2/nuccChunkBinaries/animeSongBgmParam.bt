@@ -1,0 +1,59 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: animeSongBgmParam.bt
+// Purpose: animeSongBgmParam: anime song BGM.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x28.
+#ifndef CC2_ANIMESONGBGMPARAM_BT
+#define CC2_ANIMESONGBGMPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString TitleMessageId;
+    TBinString ArtistMessageId;
+    int32 MusicId;
+    int32 Index;
+    int32 Param_18;
+    int32 Param_1C;
+    int32 Param_20;
+    int32 Param_24;
+} TAnimeSongBgmParam <read=Read_TAnimeSongBgmParam, optimize=false>;
+
+string Read_TAnimeSongBgmParam(TAnimeSongBgmParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.TitleMessageId), ReadBinString(e.ArtistMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAnimeSongBgmParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} animeSongBgmParam <optimize=false>;
+
+#ifndef XFBIN
+animeSongBgmParam AnimeSongBgmParamData;
+#endif
+
+#endif

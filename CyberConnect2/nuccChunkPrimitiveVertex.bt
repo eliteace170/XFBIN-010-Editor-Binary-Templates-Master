@@ -3,37 +3,48 @@
 //
 //      File: nuccChunkPrimitiveVertex.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: Vertex storage referenced by nuccChunkModelPrimitiveBatch
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
 //   History: 
 //   1.0 - Initial release
+//   1.2 - Field00 identified as the primitive type; vertex vectors named (position, normal, color, UV)
 //------------------------------------------------
 
 #include "/../include.h";
 
 // Evidence: NSUNS3HD_NX 0x71010E6B5C; NSUNS4_107 0x140A792A0.
 // The engine reads EntryCount * EntryLength bytes, then selects conversion
-// by VertexFormat. Vector roles are not established by the parser alone.
+// by VertexFormat. The vector roles come from nummPrimitiveManager::SetupSemantic
+// (NX 0x710107F2AC, S4 0x1409E9760) and nuccPrimitiveTransformP32N32C1UV1onPPU
+// (NX 0x7101128D20). Every stock file checked uses type 1, format 0, 64-byte vertices.
 string ReadPrimitiveVertexFormat(u32& value)
 {
     switch (value)
     {
-        case 0: return "3 x vec4 + vec2 (56-byte prefix)";
-        case 1: return "2 x vec4 + vec2 (40-byte prefix)";
-        case 2: return "2 x vec4 + vec2 (40-byte prefix)";
-        case 3: return "vec4 + vec2 (24-byte prefix)";
-        case 4: return "4 x vec4 (64-byte prefix)";
+        case 0: return "0: Position + Normal + Color + UV";
+        case 1: return "1: Position + Normal + UV";
+        case 2: return "2: Position + Color + UV";
+        case 3: return "3: Position + UV";
+        case 4: return "4: Position + Color + Color2 + UV + UV2";
     }
     return "Unknown format: preserve raw stride";
 }
 
+// Table read by nummPrimitiveMaterial::UpdateRenderState (NX 0x71029C2C34, S4 0x1410F13B0).
+string NuccPrimitiveTypeHelp(u32& value)
+{
+    if (value == 0) return "How vertices form triangles: 0 = triangle strip";
+    if (value == 1) return "How vertices form triangles: 1 = triangle list, every 3 vertices are one triangle";
+    return "How vertices form triangles: 0 = triangle strip, 1 = triangle list. Other values are not valid";
+}
+
 typedef struct(u32 vertexFormat, u32 stride)
 {
-    local u64 entryStart = FTell();
-    local u32 prefixSize = 0;
+    local u64 entryStart <hidden=true> = FTell();
+    local u32 prefixSize <hidden=true> = 0;
     if (vertexFormat == 0) prefixSize = 56;
     if (vertexFormat == 1 || vertexFormat == 2) prefixSize = 40;
     if (vertexFormat == 3) prefixSize = 24;
@@ -41,38 +52,45 @@ typedef struct(u32 vertexFormat, u32 stride)
 
     if (prefixSize != 0 && stride >= prefixSize)
     {
-        TVector4 Vector00 <comment="Four float components at entry +0x00; role not yet verified.">;
-        if (vertexFormat != 3)
+        TVector4 Position <comment="X, Y, Z relative to the bone this instance hangs on. W is not used: the game overwrites it with 1 (except in format 4).">;
+        if (vertexFormat == 0 || vertexFormat == 1)
         {
-            TVector4 Vector10;
+            TVector4 Normal <comment="Direction the surface faces (unit vector X, Y, Z), used for lighting. W is not used.">;
         }
-        if (vertexFormat == 0 || vertexFormat == 4)
+        if (vertexFormat == 0 || vertexFormat == 2 || vertexFormat == 4)
         {
-            TVector4 Vector20;
+            TVector4 Color <comment="Vertex color as red, green, blue, alpha. 1.0 = full. Multiplied with the instance color and opacity.">;
         }
         if (vertexFormat == 4)
         {
-            TVector4 Vector30;
+            TVector4 Color2 <comment="Second vertex color as red, green, blue, alpha.">;
+            TVector4 UV <comment="Texture position of the first texture in X, Y.">;
         }
         else
         {
-            TVector2 Pair <comment="The final conversion helper swaps two 32-bit components, not a vec4.">;
+            TVector2 UV <comment="Texture position: X = across, Y = down. 0 to 1 covers the texture once.">;
         }
     }
     if (FTell() < entryStart + stride)
     {
-        u8 UninterpretedBytes[entryStart + stride - FTell()];
+        u8 UninterpretedBytes[entryStart + stride - FTell()] <comment="Rest of the vertex. In format 0 these are the unused third and fourth UV numbers, 0 in every file checked.">;
     }
-} TNuccPrimitiveVertexEntry <optimize=false>;
+} TNuccPrimitiveVertexEntry <optimize=false, read=ReadTNuccPrimitiveVertexEntry>;
+
+string ReadTNuccPrimitiveVertexEntry(TNuccPrimitiveVertexEntry& value)
+{
+    if (exists(value.Position)) return TVector4ToString(value.Position);
+    return "";
+}
 
 typedef struct
 {
-    u32 Field00 <comment="Copied to runtime metadata; exact semantic meaning remains unknown.">;
-    u32 VertexFormat <read=ReadPrimitiveVertexFormat>;
-    u32 EntryLength <comment="Byte stride, including any uninterpreted tail. Previously ignored by this template.">;
-    u32 EntryCount;
+    u32 PrimitiveType <comment=NuccPrimitiveTypeHelp>;
+    u32 VertexFormat <read=ReadPrimitiveVertexFormat, comment="Which values each vertex holds. Always 0 in the files checked. Format 4 needs 80 bytes per vertex.">;
+    u32 EntryLength <comment="Size of one vertex in bytes. Always 64 in the files checked.">;
+    u32 EntryCount <comment="Number of vertices. The batch chunk splits them into instances, one after another.">;
     Assert(EntryCount == 0 || EntryLength > 0, "Nonempty vertex buffer has zero stride");
     Assert((u64)EntryCount * EntryLength <= startof(this) + parentof(this).Size - FTell(),
         "Primitive vertex buffer exceeds chunk payload");
-    TNuccPrimitiveVertexEntry Vertex(VertexFormat, EntryLength)[EntryCount] <optimize=false>;
+    TNuccPrimitiveVertexEntry Vertex(VertexFormat, EntryLength)[EntryCount] <optimize=false, comment="The vertices, in instance order. Entry in the batch chunk says how many belong to each instance.">;
 } TNuccPrimitiveVertex <optimize=false>;

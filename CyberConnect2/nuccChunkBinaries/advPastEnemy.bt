@@ -1,0 +1,61 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advPastEnemy.bt
+// Purpose: advPastEnemy: enemies fought in the past world.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4 (Road to Boruto update). Version 1001. Record size 0x38.
+#ifndef CC2_ADVPASTENEMY_BT
+#define CC2_ADVPASTENEMY_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Rank;
+    int32 Unused_04 <comment="0 in every stock file.">;
+    TBinString BattleId;
+    int32 Param_10;
+    int32 Unused_14[3] <comment="0 in every stock file.">;
+    int32 Money;
+    int32 Unused_24 <comment="0 in every stock file.">;
+    TBinString NameMessageId;
+    int32 Param_30;
+    int32 Param_34;
+} TAdvPastEnemy <read=Read_TAdvPastEnemy, optimize=false>;
+
+string Read_TAdvPastEnemy(TAdvPastEnemy &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.Rank, ReadBinString(e.BattleId), ReadBinString(e.NameMessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvPastEnemy Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advPastEnemy <optimize=false>;
+
+#ifndef XFBIN
+advPastEnemy AdvPastEnemyData;
+#endif
+
+#endif

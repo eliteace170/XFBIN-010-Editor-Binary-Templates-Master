@@ -1,0 +1,55 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: boss0302DummySpeedParam.bt
+// Purpose: boss0302DummySpeedParam: boss 0302 speed changes.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4. Version 1000. Record size 0x10.
+#ifndef CC2_BOSS0302DUMMYSPEEDPARAM_BT
+#define CC2_BOSS0302DUMMYSPEEDPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Type;
+    int32 Frame;
+    float Speed;
+    float Param_0C;
+} TBoss0302DummySpeedParam <read=Read_TBoss0302DummySpeedParam, optimize=false>;
+
+string Read_TBoss0302DummySpeedParam(TBoss0302DummySpeedParam &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %g", e.Type, e.Frame, e.Speed);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TBoss0302DummySpeedParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} boss0302DummySpeedParam <optimize=false>;
+
+#ifndef XFBIN
+boss0302DummySpeedParam Boss0302DummySpeedParamData;
+#endif
+
+#endif

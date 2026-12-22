@@ -1,0 +1,62 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: advQuizParam.bt
+// Purpose: advQuizParam: quiz questions.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 4 (Road to Boruto update). Version 1001. Record size 0x60.
+#ifndef CC2_ADVQUIZPARAM_BT
+#define CC2_ADVQUIZPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    TBinString ScriptId;
+    TBinString QuizId;
+    int32 Index;
+    int32 Param_14;
+    int32 No;
+    int32 Unused_1C <comment="0 in every stock file.">;
+    TBinString QuestionMessageId;
+    TBinString ChoiceMessageId[4] <optimize=false>;
+    TBinString AnswerMessageId;
+    TBinString Param_50;
+    TBinString Param_58;
+} TAdvQuizParam <read=Read_TAdvQuizParam, optimize=false>;
+
+string Read_TAdvQuizParam(TAdvQuizParam &e)
+{
+    local string s;
+    SPrintf(s, "%s  %s", ReadBinString(e.ScriptId), ReadBinString(e.QuizId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TAdvQuizParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} advQuizParam <optimize=false>;
+
+#ifndef XFBIN
+advQuizParam AdvQuizParamData;
+#endif
+
+#endif

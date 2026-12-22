@@ -1,71 +1,67 @@
 //------------------------------------------------
-//--- 010 Editor v15.0 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: ev_spl.bt
+// Purpose: Ultimate and cutscene sounds (<name>_atk_snd, _cut_snd, _snd). Record size 0x40.
 //------------------------------------------------
-typedef struct 
+#ifndef CC2_EV_SPL_BT
+#define CC2_EV_SPL_BT
 
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "soundEventType.bt"
+#endif
+
+string ReadSoundStopMode(float value)
 {
-	BigEndian();
+    local string s;
+    if (value == 0) s = "Fade BGM at the cut frame";
+    else if (value == 1) s = "Stop this sound at the cut frame";
+    else if (value == 5) s = "Fade BGM at this event's frame";
+    else if (value == 6) s = "Fade this sound out";
+    else if (value == 8) s = "Never stop";
+    else if (value == 10) s = "Fade BGM when the ultimate ends";
+    else s = "Other";
+    SPrintf(s, "%g (%s)", value, s);
+    return s;
+}
 
-	uint FileSize;
+typedef struct
+{
+    char SoundName[32];
+    int16 Pan;
+    float Volume;
+    int16 Pitch;
+    float EventType <read=ReadSoundEventType>;
+    int16 Frame;
+    float HighPassFilter <comment="Deprecated.">;
+    float LowPassFilter <comment="Deprecated.">;
+    int16 Index;
+    int16 CutFrame;
+    int16 FadeOutFrames;
+    float StopMode <read=ReadSoundStopMode>;
+} TCutsceneSoundEvent <read=ReadCutsceneSoundEvent>;
 
-	LittleEndian();
+string ReadCutsceneSoundEvent(TCutsceneSoundEvent &e)
+{
+    local string s;
+    SPrintf(s, "%s frame %d", e.SoundName, e.Frame);
+    return s;
+}
 
-	short Count;
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 FileSize <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + FileSize;
+    uint16 Count;
+    local int64 Events <hidden=true> = (PayloadEnd - FTell()) / 0x40;
+    if (Count < Events) Events = Count;
+    if (Events > 0)
+        TCutsceneSoundEvent Sound[Events] <optimize=false>;
+    local int64 Uncounted <hidden=true> = (PayloadEnd - FTell()) / 0x40;
+    if (Uncounted > 0)
+        TCutsceneSoundEvent UncountedSound[Uncounted] <optimize=false, comment="Leftover entries after the counted ones.">;
+} SoundEventStruct <optimize=false>;
 
-	struct{
-		char SoundPL[32];
-		int16 Pan;
-		float Volume;
-		int16 Pitch;
-		float EventType; 
-		int16 SoundDelayFrame;
-		float HighPassFilter;
-		float LowPassFilter;
-		int16 index;
-		int16 SoundCutframe;
-		int16 unk2; ///FadeParam
-		float unk3; // SecondaryEventType
-		
-	}Sound[Count]<read = SoundPL, optimize = false>;
-
-	/*
-	At the point where SoundCutframe is reached (or timer <= 0), the code checks unk3 and does something special if it’s in the range 1–4.
-
-	Otherwise, it checks unk2 (fade param or duration), and passes it into fade/stop functions.
-
-
-
-	 (when it’s 1-4, a fade out for SE occurs; 0 means a BGM stop)
-	 
-	 0: BGM Stop
-
-	1–4: SE Stop (with fade)
-
-	(Possibly other values for different stop/fade/other actions)
-	*/
-
-
-	/*
-
-	EventType(float, Enum):
-		SePlay      = 0.0
-		SeStop      = 1.0
-		BgmPlay     = 2.0
-		BgmStop     = 3.0
-		VoicePlay   = 4.0
-		VoiceStop   = 5.0
-		Deprecated1 = 6.0
-		Deprecated2 = 7.0
-		BgmStopFade = 8.0
-
-	*/
-}SoundEventStruct;
+#endif // CC2_EV_SPL_BT

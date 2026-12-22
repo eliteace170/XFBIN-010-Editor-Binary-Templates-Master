@@ -3,13 +3,14 @@
 //
 //      File: nuccChunkMorphModel.bt
 //   Authors: TheLeonX, Hydra
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: Base model reference and weighted morph target references
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
 //   History: 
 //   1.0 - Initial release
+//   1.2 - Weights traced to nuccMorphModel; Field02 renamed Unused02
 //------------------------------------------------
 
 #include "/../include.h";
@@ -17,19 +18,21 @@
 // NSUNS3HD_NX 0x71010E4F54 and NSUNS4_107 0x140A79080 agree:
 // 4-byte count header, 8-byte base record, then ShapeKeyCount 8-byte targets.
 // All model IDs go through nuccXfbinParser::GetIndex (page-relative IDs).
+// nuccMorphModel::GetMorphParameter (NX 0x7101114460): shape = base * (1 - sum of weights)
+// + each target * its weight. Only weights above 0 count, at most 8 at once.
 typedef struct{
-    u16 ShapeKeyCount;
-    u16 Field02 <comment="Endian-converted, but not retained by the examined parsers.">;
-    u32 BaseModelID <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart)>;
-    float BaseValue <comment="Serialized base-record value; read and converted but not stored by these parsers.">;
-    local int i;
+    u16 ShapeKeyCount <comment="Number of morph targets listed in ShapeKeys.">;
+    u16 Unused02 <comment="Not used: the game reads it and throws it away. Always 0.">;
+    u32 BaseModelID <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="The model being deformed (nuccChunkModel), as a page-local chunk slot.">;
+    float BaseValue <comment="Not used: always 1.0. The game works out the base weight itself as 1 minus all target weights.">;
+    local int i <hidden=true>;
     struct{
         for (i = 0; i<ShapeKeyCount; i++){
             struct{
-                u32 ShapeKeyID <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(parentof(this))))).pageStart)>;
-                float ShapeKeyValue <comment="Stored alongside the resolved morph target; existing weight interpretation retained.">;
-            }ShapeKey;
+                u32 ShapeKeyID <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(parentof(this))))).pageStart), comment="Shape to morph towards (nuccChunkModelVertex), as a page-local chunk slot.">;
+                float ShapeKeyValue <comment="Starting weight: 0 = base shape, 1 = fully this shape. Always 0 in the files checked; animations change it by target number.">;
+            }ShapeKey <comment="One morph target.">;
         }   
-    }ShapeKeys;
+    }ShapeKeys <comment="The morph targets, numbered from 0. Morph animations refer to these numbers.">;
     
 }TNuccMorphModel <optimize=false>;

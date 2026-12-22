@@ -1,0 +1,195 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkSprite.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: 2D sprite (UI picture) made of textured rectangles called parts
+//  Category:
+// File Mask:
+//  ID Bytes:
+//   History:
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// Storm 2 and Generations UI files, versions 0x77 and 0x79. Later games still have the loader.
+// NX (Storm 3) nuccChunkSprite::Parse 0x71010E6F5C, nuccSprite::SetChunk 0x710112EC18,
+// nuccSprite::_DrawType2 0x710112F33C, nuccSprite::_TransformVertex 0x710112F9CC.
+//
+// A sprite is a list of parts. Each part is one rectangle: four corners from the shared
+// Corners list, a texture from Textures, and one or more patterns (texture areas) to pick from.
+// All coordinates are whole pixels, X to the right and Y down.
+// nuccChunkSpriteAnm animates the parts by their number in Parts.
+//
+// Part Flags:
+//   0x0002 follow the parent's movement      0x0004 follow the parent's opacity (never applied)
+//   0x0008 turn with the parent, around this part's own first corner
+//   0x0010 turn with the parent, around the parent's first corner
+//   0x0020 scale with the parent
+//   0x0040 keep width / 0x0080 keep height when the whole sprite is scaled (window borders)
+//   0x0100, 0x0400 not drawn. Every 0x0400 part has no texture and only marks a position
+//   0x1800 blend mode: 0 normal, 0x0800 additive. 0x1000 (probably subtractive) and 0x1800
+//          (probably darkening) are in the engine but in no stock file
+//   0x0001, 0x4000 stored in some files, never tested by the sprite code
+// In animated sprites the low 7 bits are nearly always either 0 or a copy of the part's Channels mask from
+// nuccChunkSpriteAnm. Without a parent, bits 0x02-0x20 have no effect.
+string ReadSpritePartFlags(u32& flags)
+{
+    local string s = "";
+    local string rest = "";
+    if (flags & 0x2) s += "follow parent move, ";
+    if (flags & 0x4) s += "follow parent opacity (never applied), ";
+    if (flags & 0x8) s += "turn with parent (own corner), ";
+    if (flags & 0x10) s += "turn with parent (its corner), ";
+    if (flags & 0x20) s += "scale with parent, ";
+    if (flags & 0x40) s += "keep width, ";
+    if (flags & 0x80) s += "keep height, ";
+    if (flags & 0x100) s += "not drawn, ";
+    if (flags & 0x400) s += "position marker (not drawn), ";
+    switch ((flags >> 11) & 3)
+    {
+        case 0: s += "normal blend"; break;
+        case 1: s += "additive blend"; break;
+        case 2: s += "probably subtractive blend"; break;
+        case 3: s += "probably darkening blend"; break;
+    }
+    if (flags & 0xFFFFE201)
+    {
+        SPrintf(rest, ", unknown bits %Xh", flags & 0xFFFFE201);
+        s += rest;
+    }
+    return s;
+}
+
+string ReadSpritePartParent(u8& value)
+{
+    local string s;
+    if (value == 255) return "none";
+    SPrintf(s, "part %d", value);
+    return s;
+}
+
+string ReadSpritePartTexture(u8& value)
+{
+    local string s;
+    if (value == 255) return "none";
+    SPrintf(s, "Textures entry %d", value);
+    return s;
+}
+
+typedef struct
+{
+    u8 Alpha <comment="Opacity, 0 = invisible, 255 = opaque. Multiplied by the sprite's and the animation's opacity.">;
+    u8 Red <comment="Red tint, 0-255. 255 leaves the texture's red unchanged.">;
+    u8 Green <comment="Green tint, 0-255. 255 leaves the texture's green unchanged.">;
+    u8 Blue <comment="Blue tint, 0-255. 255 leaves the texture's blue unchanged.">;
+} TSpriteColor <read=ReadTSpriteColor>;
+
+string ReadTSpriteColor(TSpriteColor& value)
+{
+    local string s;
+    SPrintf(s, "R %d  G %d  B %d  opacity %d", value.Red, value.Green, value.Blue, value.Alpha);
+    return s;
+}
+
+// The loader reads U and V as unsigned; shown signed because a few stock files hold -2 or -6.
+typedef struct
+{
+    s16 U <comment="Left edge of the area in the texture, in texture pixels. The right edge is U + the part's Width.">;
+    s16 V <comment="Top edge of the area in the texture, in texture pixels. The bottom edge is V + the part's Height.">;
+} TSpritePattern <read=ReadTSpritePattern>;
+
+string ReadTSpritePattern(TSpritePattern& value)
+{
+    local string s;
+    SPrintf(s, "texture pixel %d, %d", value.U, value.V);
+    return s;
+}
+
+typedef struct
+{
+    u16 Unknown00 <comment="Unknown: the engine never reads it, and no stock file has pattern keys.">;
+    s16 StartFrame <comment="Frame at which the pattern with this entry's number is shown. The last entry's value is where the loop ends.">;
+} TSpritePatternKey;
+
+typedef struct
+{
+    s16 X <comment="Horizontal position in pixels from the sprite's origin, positive = right.">;
+    s16 Y <comment="Vertical position in pixels from the sprite's origin, positive = down.">;
+} TSpriteCorner <read=ReadTSpriteCorner>;
+
+string ReadTSpriteCorner(TSpriteCorner& value)
+{
+    local string s;
+    SPrintf(s, "%d, %d", value.X, value.Y);
+    return s;
+}
+
+typedef struct
+{
+    TSpriteColor Color <comment="Tint and opacity of the part. Stock files use plain white, 10 parts excepted.">;
+    u8 PatternCount <comment="Number of texture areas in Patterns. 0 for position markers.">;
+    u8 PatternKeyCount <comment="Number of entries in PatternKeys. 0 in every stock file.">;
+    u8 ParentPart <read=ReadSpritePartParent, comment="Part that this one follows, by its number in Parts. 255 = none. Flags choose what is followed.">;
+    u8 TextureSlot <read=ReadSpritePartTexture, comment="Which entry of the Textures list the part shows, counted from 0. 255 = none (position marker).">;
+    u16 Width <comment="Width of the texture area in texture pixels. The size on screen comes from the corners, not from this.">;
+    u16 Height <comment="Height of the texture area in texture pixels. The size on screen comes from the corners.">;
+    s16 PivotX <comment="Centre for turning and scaling the part: pixels to the right of the top-left corner.">;
+    s16 PivotY <comment="Centre for turning and scaling the part: pixels below the top-left corner.">;
+    u16 TopLeft <comment="Top-left corner: number of an entry in the Corners list, counted from 0.">;
+    u16 TopRight <comment="Top-right corner: number of an entry in the Corners list. Neighbouring parts may share corners.">;
+    u16 BottomLeft <comment="Bottom-left corner: number of an entry in the Corners list.">;
+    u16 BottomRight <comment="Bottom-right corner: number of an entry in the Corners list.">;
+    u32 Flags <read=ReadSpritePartFlags, comment="With parent: 2 move, 4 opacity (unused), 8 or 10h turn, 20h scale. 40h keep width, 80h keep height, 100h/400h not drawn, 800h additive blend.">;
+    if (PatternCount)
+    {
+        TSpritePattern Patterns[PatternCount] <comment="Texture areas to choose from, all Width x Height. The first is shown until an animation or the game picks another.">;
+    }
+    if (PatternKeyCount)
+    {
+        TSpritePatternKey PatternKeys[PatternKeyCount] <comment="Built-in flipbook timing, one entry per pattern. Not found in any stock file.">;
+    }
+} TSpritePart <optimize=false, read=ReadTSpritePart>;
+
+string ReadTSpritePart(TSpritePart& value)
+{
+    local string s;
+    if (value.TextureSlot == 255)
+        SPrintf(s, "position marker, corner %d", value.TopLeft);
+    else
+        SPrintf(s, "%d x %d from texture %d, %d pattern(s)", value.Width, value.Height, value.TextureSlot, value.PatternCount);
+    return s;
+}
+
+typedef struct
+{
+    u16 PartCount <comment="Number of rectangles in Parts.">;
+    u16 CornerCount <comment="Number of positions in Corners.">;
+    u16 TextureCount <comment="Number of texture references in Textures.">;
+    if (parentof(this).Version >= 0x70)
+    {
+        s16 DefaultPosX <comment="Screen X in pixels where the origin is put until the game moves the sprite. Usually puts the left edge at 0.">;
+        s16 DefaultPosY <comment="Screen Y in pixels where the origin is put until the game moves the sprite. Usually puts the top edge at 0.">;
+    }
+    if (PartCount)
+    {
+        TSpritePart Parts[PartCount] <optimize=false, comment="Rectangles in drawing order, later ones probably on top. nuccChunkSpriteAnm refers to them by number.">;
+    }
+    if (CornerCount)
+    {
+        TSpriteCorner Corners[CornerCount] <comment="Shared list of corner positions used by TopLeft, TopRight, BottomLeft and BottomRight.">;
+    }
+    if (TextureCount)
+    {
+        struct
+        {
+            local int SpriteTexIndex <hidden=true>;
+            for (SpriteTexIndex = 0; SpriteTexIndex < parentof(this).TextureCount; SpriteTexIndex++)
+            {
+                u32 Texture <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(parentof(this)))).pageStart), comment="nuccChunkTexture to draw from, as a chunk number within this page.">;
+            }
+        } Textures <optimize=false, comment="Textures that TextureSlot chooses from, in order.">;
+    }
+} TNuccSprite <optimize=false>;

@@ -3,10 +3,11 @@
 //
 //      File: nuccChunkDynamics.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.0
+//   Version: 1.1
 //   Purpose: Parse nuccChunkDynamics data inside Xfbin files
 //   History:
 //   1.0 - Split from nucc.bt; field layout and behavior preserved
+//   1.1 - Every field explained; spring group numbers and bone flags follow the bone hierarchy, not file order
 //------------------------------------------------
 
 #include "/../include.h"
@@ -15,85 +16,128 @@ string ReadDynamicsColliderFlags(u16 value)
 {
     local string str;
     if ( value & 1 )
-        SPrintf(str, "0x%04X: inverse hit / selected groups", value);
+        SPrintf(str, "0x%04X: keeps the listed spring groups inside", value);
     else
-        SPrintf(str, "0x%04X: ordinary ellipsoid", value);
-    if ( value & 0xFFFE ) str += " (unknown bits set)";
+        SPrintf(str, "0x%04X: pushes all spring bones out", value);
+    if ( value & 0xFFFE ) str += " (other bits set, not used by the game)";
     return str;
 }
 
-// Secondary skeletal motion: nuccCdSpringCtrl builds springs from the clump
-// hierarchy and attaches nuccCdHitElp ellipsoids to its coords. Field names below
-// describe verified operations, not recovered source member names.
+string ReadDynamicsSpringGroup(s16 root, s16 bones)
+{
+    local string str;
+    SPrintf(str, "root bone %d, %d bone(s)", root, bones);
+    return str;
+}
+
+string ReadDynamicsEllipsoid(s16 coord, u16 flags)
+{
+    local string str;
+    if ( flags & 1 )
+        SPrintf(str, "bone %d, keep-inside", coord);
+    else
+        SPrintf(str, "bone %d, push-out", coord);
+    return str;
+}
+
+// Secondary motion for hair, cloth, tails and so on: nuccCdSpringCtrl builds chains of
+// springs from the clump hierarchy and attaches nuccCdHitElp ellipsoids to its bones.
+// Field names below describe verified operations, not recovered source member names.
 // Layout: NSUNS3HD_NX nuccChunkDynamics::Parse, 0x71010DD3D0.
-// Float consumers: NX InitParam 0x710115432C; Storm 4 107 InitParam 0x140AA80B0.
+// Setup: nuccCdSpringCtrl::Create NX 0x7101092814 / S4 0x140A4E630.
+// Float consumers: NX InitParam 0x710115432C; Storm 4 107 InitParam 0x140AA80B0,
+// CalcInertia 0x140AA71D0, CalcSpring 0x140AA72E0, CalcTailSpring 0x140AA79B0.
+//
+// ORDER WARNING: the game numbers the spring groups while it walks the bone hierarchy
+// (parents first, children in clump order), not in the order of the records below.
+// SpringGroupIndex and SpringBonesFlags use that hierarchy numbering. They only match
+// the record order when the root bones are listed in hierarchy order, which most stock
+// character files do not do.
+//
+// One physics step for a bone tip:
+//   velocity *= MotionRetention;  tip += velocity + gravity (default -1.4 on Z)
+//   tip += (animated tip - tip) * ReferenceAttraction
+//   tip += direction * (rest length - current length) * LengthCorrection
+//   shown tip += (animated tip - tip) * (1 - SimulatedMotionWeight), then collisions
 typedef struct
 {
-    local u16 DynamicsVersion = parentof(this).Version;
-    local u32 PageStartForRead = parentof(parentof(this)).pageStart;
-    u16 SpringGroupsCount;
-    u16 CollisionEllipsoidsCount <comment="Formerly CollisionSpheresCount; each volume has independent XYZ axis scales.">;
+    local u16 DynamicsVersion <hidden=true> = parentof(this).Version;
+    local u32 PageStartForRead <hidden=true> = parentof(parentof(this)).pageStart;
+    u16 SpringGroupsCount <comment="Number of spring groups (hair strands, sleeves, tails and so on) below. 0 = no spring physics.">;
+    u16 CollisionEllipsoidsCount <comment="Number of collision ellipsoids below that stop the springs from passing through the body. Formerly CollisionSpheresCount.">;
 
     // The version belongs to the enclosing chunk header, not this payload.
     if ( DynamicsVersion >= 0x68 )
     {
-        u32 ClumpChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Page-local chunk reference to the clump; absent before version 0x68.">;
+        u32 ClumpChunkIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="The clump (skeleton) these physics belong to, as a page-local chunk slot. Bone numbers below refer to it.">;
     }
 
-    local int i, bonesCount = 0;
+    local int i <hidden=true>;
+    local int bonesCount <hidden=true> = 0;
     for ( i = 0; i < SpringGroupsCount; i++ )
     {
         struct
         {
-            f32 MotionRetention <comment="Formerly Bounciness. Multiplies retained motion once per inertia update; lower values remove more previous motion.">;
-            f32 LengthCorrection <comment="Formerly Elasticity. Scales correction proportional to rest length minus current segment length.">;
-            f32 ReferenceAttraction <comment="Formerly Stiffness. Pulls toward the animated reference endpoint; terminal tails use a continuation target.">;
+            f32 MotionRetention <comment="Part of the speed kept each step. 0 = stops at once, 1 = keeps swinging with no damping. Stock 0.05 to 1. Formerly Bounciness.">;
+            f32 LengthCorrection <comment="How firmly a bone keeps its original length. 1 = fixed length, lower = stretches like elastic. Stock mostly 1. Formerly Elasticity.">;
+            f32 ReferenceAttraction <comment="Pull back to the animated pose each step. 0 = hangs freely, 1 = locked to the animation. Stock mostly 0.1 to 0.3. Formerly Stiffness.">;
             if ( DynamicsVersion >= 0x67 )
             {
-                f32 SimulatedMotionWeight <comment="Formerly Movement. Additional reference pull uses 1-value. Values outside (0,1] become 1 in the engine; zero does not disable dynamics.">;
+                f32 SimulatedMotionWeight <comment="Mix shown on screen: 1 = full physics, near 0 = almost the plain animation. 0, negative or above 1 is treated as 1. Formerly Movement.">;
             }
             // <=0x66 has three floats (16-byte record); the loader supplies
             // SimulatedMotionWeight=1. >=0x67 has four floats (20-byte record).
-            s16 RootCoordIndex <comment="Formerly CoordIndex. Index into the clump's coord array, not a chunk-map index. The runtime follows the skeleton hierarchy from this root.">;
-            s16 BonesCount <comment="Signed nonnegative count contributing to the final per-node flag table; not a flat contiguous coord range.">;
+            s16 RootCoordIndex <comment="First bone of the group, as a position in the clump bone list (CoordNodeIndices). All bones below it join the group. Formerly CoordIndex.">;
+            s16 BonesCount <comment="Root bone plus all bones below it, without bones named blur and what hangs on them. Must match the clump: it sizes SpringBonesFlags.">;
             Assert( BonesCount >= 0 );
             bonesCount += BonesCount;
-        } SpringGroup;
+        } SpringGroup <read=ReadDynamicsSpringGroup(this.RootCoordIndex, this.BonesCount), comment="One chain or tree of bones moved by springs. The four values apply to every bone in it.">;
     }
 
     for ( i = 0; i < CollisionEllipsoidsCount; i++ )
     {
         struct
         {
-            // Offset and axis scale are local to the attached coord. Ordinary
-            // hit testing transforms into normalized ellipsoid space.
-            f32 OffsetX <comment="Local translation of the ellipsoid relative to its attached coord.">;
-            f32 OffsetY;
-            f32 OffsetZ;
-            f32 ScaleX <comment="Local ellipsoid axis scale before the attached coord transform; XYZ values need not match.">;
-            f32 ScaleY;
-            f32 ScaleZ;
+            // Offset and axis scale are local to the attached coord. Hit testing
+            // transforms the point into the space where the ellipsoid is a unit sphere.
+            f32 OffsetX <comment="Center of the ellipsoid, measured from its bone along the bone X axis (game units).">;
+            f32 OffsetY <comment="Center along the bone Y axis.">;
+            f32 OffsetZ <comment="Center along the bone Z axis.">;
+            f32 ScaleX <comment="Radius along the bone X axis (game units). The three radii can differ. Must not be 0.">;
+            f32 ScaleY <comment="Radius along the bone Y axis.">;
+            f32 ScaleZ <comment="Radius along the bone Z axis.">;
 
-            s16 CoordIndex <comment="Index into the clump's coord array, not the XFBIN chunk map.">;
-            u16 ColliderFlags <read=ReadDynamicsColliderFlags(this), comment="Formerly AttachSpringGroupFlag. Bit 0 selects the inverse-hit list and target groups. Other bits are not identified.">;
+            s16 CoordIndex <comment="Bone the ellipsoid moves with, as a position in the clump bone list (CoordNodeIndices). Skipped if past the end of the list.">;
+            u16 ColliderFlags <read=ReadDynamicsColliderFlags(this), comment="0 = push spring bones of every group out. 1 = keep the listed groups inside instead. Other bits unused. Formerly AttachSpringGroupFlag.">;
 
             if ( DynamicsVersion >= 0x69 )
             {
-                s16 LegacySpringGroupIndex <comment="Formerly Unk. Additional target spring-group index when collider bit 0 is set; -1 means no legacy target.">;
-                u16 UnknownReserved <format=hex, comment="Formerly Padding2. The reader consumes this word but does not copy it into the runtime collider; preserve it.">;
+                s16 LegacySpringGroupIndex <comment="One extra spring group to keep inside, only used when ColliderFlags is 1. -1 = none (all stock files). Same numbering as SpringGroupIndex.">;
+                u16 UnusedPadding <format=hex, comment="Padding, never used by the game. Holds leftover garbage in a few files. Formerly UnknownReserved.">;
             }
             // <=0x68: 28-byte fixed record, legacy group defaults to -1.
             // >=0x69: 32-byte fixed record. Lists start only at version 0x71.
             if ( DynamicsVersion >= 0x71 && (ColliderFlags & 1) )
             {
-                u16 AttachedSpringGroupsCount;
-                u16 SpringGroupIndex[AttachedSpringGroupsCount] <comment="Indices into this Dynamics chunk's SpringGroup records. The runtime appends its own 0xFFFF terminator; it is not stored here.">;
+                u16 AttachedSpringGroupsCount <comment="Number of spring groups kept inside this ellipsoid. 0 = it does nothing.">;
+                if ( AttachedSpringGroupsCount > 0 )
+                    u16 SpringGroupIndex[AttachedSpringGroupsCount] <comment="Spring groups to keep inside. Counted from 0 in bone hierarchy order, which can differ from the SpringGroup order above.">;
             }
-        } CollisionEllipsoid;
+        } CollisionEllipsoid <read=ReadDynamicsEllipsoid(this.CoordIndex, this.ColliderFlags), comment="Egg-shaped collision volume attached to a bone.">;
     }
 
     // Flags are serialized after ALL ellipsoids and their interleaved lists.
-    // The builder consumes them in group/node traversal order. File bits clear
-    // the corresponding runtime enable bits, rather than enabling those effects.
-    u16 SpringBonesFlags[bonesCount] <format=hex, comment="0x1 skips selected node collision passes, including inverse-hit correction; not all collisions or animation. 0x2 suppresses external-vector Z in node prediction. Other bits are unknown.">;
-} TNuccDynamics <optimize=false>;
+    // The builder consumes them in runtime group order (bone hierarchy), then parents
+    // before children inside a group. File bits clear the runtime enable bits.
+    // Bit 0: only CalcInverseHit (S4 0x140A9BEE0) tests it on this path; CalcSpring does
+    // not. Bit 1: CalcInertia zeroes Z of the gravity vector.
+    if ( bonesCount > 0 )
+        u16 SpringBonesFlags[bonesCount] <format=hex, comment="One per spring bone, in bone hierarchy order. 1 = skip the first keep-inside check. 2 = no gravity on this bone. 3 = both. 0 = normal.">;
+} TNuccDynamics <optimize=false, read=ReadTNuccDynamics>;
+
+string ReadTNuccDynamics( struct TNuccDynamics& value )
+{
+    local string str = "";
+    SPrintf( str, "%d spring group(s), %d collision ellipsoid(s)", value.SpringGroupsCount, value.CollisionEllipsoidsCount );
+    return str;
+}

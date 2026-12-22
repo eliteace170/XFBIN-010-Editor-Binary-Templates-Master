@@ -1,0 +1,57 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: chatTemplateParam.bt
+// Purpose: chatTemplateParam: chat phrases.
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1000. Record size 0x20.
+#ifndef CC2_CHATTEMPLATEPARAM_BT
+#define CC2_CHATTEMPLATEPARAM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Index;
+    int32 Category;
+    int32 Unused_08[2] <comment="0 in every stock file.">;
+    TBinString MessageId;
+    int32 SortOrder;
+    int32 Unused_1C <comment="0 in every stock file.">;
+} TChatTemplateParam <read=Read_TChatTemplateParam, optimize=false>;
+
+string Read_TChatTemplateParam(TChatTemplateParam &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s", e.Index, ReadBinString(e.MessageId));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TChatTemplateParam Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} chatTemplateParam <optimize=false>;
+
+#ifndef XFBIN
+chatTemplateParam ChatTemplateParamData;
+#endif
+
+#endif

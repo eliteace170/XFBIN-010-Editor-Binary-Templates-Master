@@ -1,0 +1,60 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: damageprmOld.bt
+// Purpose: damageprm: damage settings in the games before Storm 4.
+//------------------------------------------------
+// Seen in: Storm 3 (Revolution already uses the Storm 4 layout). Record size 0x90.
+#ifndef CC2_DAMAGEPRMOLD_BT
+#define CC2_DAMAGEPRMOLD_BT
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    char DamageId[64];
+    float HorizontalKnockback;
+    float VerticalKnockback;
+    uint32 GravityResetTimer;
+    float HealthDamage;
+    float ChakraShave;
+    float ChakraSteal;
+    float GuardDamage;
+    float GiantAwakeRepeatScale;
+    int32 InvincibilityFrames;
+    int32 Param_64;
+    int32 Param_68;
+    float Param_6C;
+    float ConditionStrength;
+    float AwakenedDamageMultiplier;
+    uint64 HitFlags <format=hex>;
+    int32 Reaction;
+    int32 HitDirection;
+    uint32 HitPriority;
+    uint32 HitEffect;
+    Assert(FTell() == EntryStart + 0x90, "Wrong record size");
+} TDamagePrmOld <read=Read_TDamagePrmOld, optimize=false>;
+
+string Read_TDamagePrmOld(TDamagePrmOld &e)
+{
+    local string s;
+    s = e.DamageId;
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0)
+        TDamagePrmOld Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} damageprmOld <optimize=false>;
+
+#ifndef XFBIN
+damageprmOld DamageprmOldData;
+#endif
+
+#endif

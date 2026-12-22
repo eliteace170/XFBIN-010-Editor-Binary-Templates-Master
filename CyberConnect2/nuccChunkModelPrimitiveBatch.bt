@@ -3,13 +3,14 @@
 //
 //      File: nuccChunkModelPrimitiveBatch.bt
 //   Authors: SutandoTsukai181
-//   Version: 1.1
+//   Version: 1.2
 //   Purpose: Chunk references and draw parameters for primitive vertex data
 //  Category: 
 // File Mask: 
 //  ID Bytes: 
 //   History: 
 //   1.0 - Initial release
+//   1.2 - All fields traced and named; the last extra value is a float (mipmap bias)
 //------------------------------------------------
 
 #include "/../include.h";
@@ -17,45 +18,183 @@
 // NSUNS3HD_NX Parse 0x71010E481C / FinalizeParsing 0x71010E4B90;
 // NSUNS4_107 Parse 0x140A79730. Header is 0x1C bytes through v0x76,
 // 0x20 bytes thereafter, followed by 12 bytes and an optional 8-byte pair.
+// Consumers: nuccModelPrimitiveBatch::Initialize (NX 0x7101112B94, S4 0x140A4B620) and
+// nummPrimitiveMaterial::UpdateRenderState / BindParameter (NX 0x710107EB10 / 0x710107EC50).
+
+// ---- Value names shared with nuccChunkModel.bt (this file is included first) ----
+
+// Names and order come from the layer table the games install for the battle screen: ccGameDrawEnv::Init
+// (Storm 3 NX 0x7100CC4598 table 0x710311A1E8, Storm 4 0x140858780 table 0x1410D8E60, Connections table
+// 0x1418E39D0). The library's own default list (libnucc_Init) numbers 16 to 20 differently and is not used there.
+string NuccModelRenderLayerHelp(u8& layer)
+{
+    local string s = "Draw pass. ";
+    switch (layer)
+    {
+        case 0:  return s + "0 = automatic: opaque, or transparent when faded or blended; REDUCTION if RiggingFlag has 0x40";
+        case 1:  return s + "1 = REDUCTION: effects, by its name drawn at reduced resolution";
+        case 2:  return s + "2 = OPAQUE: normal solid objects";
+        case 3:  return s + "3 = TRANSPARENT: normal see-through objects";
+        case 4:  return s + "4 = SHADOW: only casts a shadow";
+        case 5:  return s + "5 = BLUR";
+        case 6:  return s + "6 = PE_OUTLINE: outline post effect";
+        case 7:  return s + "7 = PE_PRE_DRAW: before everything else (not in Connections)";
+        case 8:  return s + "8 = OPAQUE_PL: characters";
+        case 9:  return s + "9 = OPAQUE_BG_FAR: distant solid background";
+        case 10: return s + "10 = TRANS_BG_FAR: distant see-through background";
+        case 11: return s + "11 = TRANS_BG_MID: mid-distance see-through background";
+        case 12: return s + "12 = TRANS_EFF: see-through effects";
+        case 13: return s + "13 = TRANS_EFF_NEAR: effects in front of other see-through objects";
+        case 14: return s + "14 = REFRACTION: screen distortion";
+        case 15: return s + "15 = SPRITE: 2D images, after everything else";
+        case 16: return s + "16 = REDUCTION2: second reduced-resolution pass; the outline is drawn right after the model";
+        case 17: return s + "17 = PE_DECAL: decal post effect";
+        case 18: return s + "18 = OPAQUE_EFF: solid effects";
+        case 19: return s + "19 = OUTLINE";
+        case 22: return s + "22 = AFTERIMAGE";
+        case 23: return s + "23 = POSTEFFECT";
+        case 24: return s + "24 = ANM_BLUR: distortion pass";
+        case 25: return s + "25 = STENCIL: marks screen areas, before the solid objects";
+        case 26: return s + "26 = REFR_TIMESTOP: distortion pass for time stop";
+        case 27: return s + "27 = OUTLINE_KGY2P";
+        case 28: return s + "28 = TONECONTROL (Connections only)";
+        case 29: return s + "29 = EARLY_Z_WRITE (Connections only)";
+        case 50: return s + "50 = STENCIL_KGY2P (Storm 4 and later)";
+        case 51: return s + "51 = OPAQUE_PL_KGY2P (Storm 4 and later)";
+    }
+    return s + "Unknown: not in the layer tables of Storm 3, Storm 4 or Connections";
+}
+
+// ccLightManager::GetLightCallback0..5 (S4 0x14086050C..0x140860948, NX S3 0x7100CCFB88..0x7100CCFF0C).
+string NuccModelLightModeHelp(u8& mode)
+{
+    local string s = "How it is lit. ";
+    switch (mode)
+    {
+        case 0: return s + "0 = character light with grey ambient set by the scene";
+        case 1: return s + "1 = character light with full white ambient, so always bright (effects)";
+        case 2: return s + "2 = stage light and stage ambient, with the ambient scaled";
+        case 3: return s + "3 = stage light and stage ambient, blended when the scene changes its lighting";
+        case 4: return s + "4 = stage light with a second ambient color";
+        case 5: return s + "5 = fixed half-grey light, scene ambient (Storm 4 and later)";
+    }
+    return s + "Unknown: Storm 4 defines only 0 to 5";
+}
+
+// nuccModel::InitModel / Draw / DrawShadow / DrawVelocity (NX 0x710110CD3C, 0x710110F058, 0x710110EE18, 0x710110E12C).
+string NuccModelRiggingHelp(u16& flags)
+{
+    local string s = "Set:";
+    if (flags == 0) return "0 = none set. (1 rigid, 2 skinned, 4 outline pass, 0x10 motion-blur pass, 0x20 shadow pass, 0x40 reduced-resolution layer)";
+    if (flags & 0x0001) s += " 0x1 rigid, follows one bone;";
+    if (flags & 0x0002) s += " 0x2 skinned by many bones;";
+    if (flags & 0x0004) s += " 0x4 has an outline pass;";
+    if (flags & 0x0008) s += " 0x8 never tested by the game;";
+    if (flags & 0x0010) s += " 0x10 has a motion-blur pass;";
+    if (flags & 0x0020) s += " 0x20 has a shadow pass (from the files, not tested);";
+    if (flags & 0x0040) s += " 0x40 goes to layer 1 when RenderLayer is 0;";
+    if (flags & 0x0080) s += " 0x80 set by the game while loading;";
+    if (flags & 0x0100) s += " 0x100 never tested by the game;";
+    if (flags & 0x0200) s += " 0x200 never tested by the game, on some effects;";
+    if (flags & 0xC000) s += " 0x4000/0x8000 set by the game while loading;";
+    if (flags & 0x3C00) s += " unknown high bits;";
+    return s;
+}
+
+string NuccModelAttributesHelp(u16& flags)
+{
+    local string s = "Set:";
+    if (flags == 0) return "0 = none set. (1 always faces the camera, 2 ignores fog, 4 BoundingBox stored)";
+    if (flags & 0x0001) s += " 0x1 always faces the camera;";
+    if (flags & 0x0002) s += " 0x2 ignores fog;";
+    if (flags & 0x0004) s += " 0x4 bounding box stored;";
+    if (flags & 0xFFF8) s += " unknown bits;";
+    return s;
+}
+
+// ---- This chunk ----
+
+// Bit layout used by nummPrimitiveMaterial::UpdateRenderState and BindParameter.
+string NuccPrimitiveStateHelp(u32& state)
+{
+    local string s = "Blend: ";
+    s += NudBlendModeName(state & 0x0F);
+    switch ((state >> 4) & 3)
+    {
+        case 0: s += "; hides back faces (0x00)"; break;
+        case 1: s += "; hides front faces, inside out (0x10)"; break;
+        case 2: s += "; both sides drawn (0x20)"; break;
+        default: s += "; invalid culling (0x30)"; break;
+    }
+    if (state & 0x100) s += "; does not write depth (0x100)";
+    if (state & 0x200) s += "; ignores depth, always on top (0x200)";
+    if (state & 0xC00) s += "; 0x400/0x800 = drawn after/before sorted objects, cleared by the game";
+    if (state & 0xF000) s += "; separate alpha blend mode in bits 12-15";
+    if (state & 0x380000) s += "; stencil mode in bits 19-21";
+    return s;
+}
+
+string NuccPrimitiveWrapName(int code)
+{
+    switch (code & 0x0F)
+    {
+        case 1: case 4: case 5: case 7: return "mirror";
+        case 2: case 3: return "clamp";
+        case 6: return "border";
+    }
+    return "repeat";
+}
+
+string NuccPrimitiveSamplerHelp(u32& sampler)
+{
+    local string s = "Texture edges: ";
+    s += NuccPrimitiveWrapName(sampler & 0x0F) + " across, ";
+    s += NuccPrimitiveWrapName((sampler >> 4) & 0x0F) + " down. ";
+    if (sampler & 0xFFFF00)
+        s += "Bits 8-23: third axis and filter; bits 24-31: anisotropy.";
+    else
+        s += "Filter: smooth (trilinear).";
+    return s;
+}
+
 typedef struct
 {
-    u32 ChunkIndex00 <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Resolved by GetIndex; target role not yet verified.">;
-    u32 ChunkIndex04 <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Resolved by GetIndex; target role not yet verified.">;
-    u32 PrimitiveVertexIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="FinalizeParsing copies vertex metadata and buffer from this reference.">;
-    u32 Field0C;
-    u16 EntryCount;
-    u16 ExtraPairMode <comment="Value 1 adds two 32-bit words after the common parameter triplet.">;
-    u16 Field14;
-    u16 Field16;
+    u32 ClumpIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Skeleton (nuccChunkClump) whose bones place the instances. Page-local chunk slot.">;
+    u32 MaterialIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Material (nuccChunkMaterial). Only the first texture of its first pass is used.">;
+    u32 PrimitiveVertexIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Vertices to draw (nuccChunkPrimitiveVertex), normally with the same name as this chunk.">;
+    u32 UnusedChunkIndex0C <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="Not used by the game. Always 0, the empty chunk. Same place as the collision reference in nuccChunkModel.">;
+    u16 EntryCount <comment="Number of instances in Entry. The game draws at most 256.">;
+    u16 ExtraPairMode <comment="1 = SamplerState and LODBias are stored below (always 1 in the files checked). Otherwise they are missing.">;
+    u16 RiggingFlag <format=hex, comment=NuccModelRiggingHelp>;
+    u16 Attributes <format=hex, comment=NuccModelAttributesHelp>;
     if (parentof(this).Version > 0x76)
     {
-        u16 Field18;
-        u8 Field1A;
-        u8 Field1B;
-        u32 Field1C;
+        u16 Unused18 <comment="Not used: the game reads it and throws it away. Always 0.">;
+        u8 RenderLayer <comment=NuccModelRenderLayerHelp>;
+        u8 LightModeID <comment=NuccModelLightModeHelp>;
+        u32 LightCategoryFlag <format=hex, comment="Light group number, as in nuccChunkModel. Stored by the loader, but no code using it was found. Always 0.">;
     }
     else
     {
-        u32 LegacyField18;
+        u32 UnusedLegacy18 <comment="Not used: the game reads it and throws it away. Render layer and light mode are taken as 0 in these old versions.">;
     }
 
-    // Copied into runtime draw parameters. Precise render semantics remain
-    // unverified; in particular, the old Shader_ID name was unsupported.
-    u32 Parameter0;
-    u32 Parameter1;
-    u32 Parameter2;
+    // Copied into runtime draw parameters (NUMM_PRIMITIVE +0x08, +0x0C, +0x14, +0x18, +0x1C).
+    u32 RenderState <format=hex, comment=NuccPrimitiveStateHelp>;
+    u32 ShaderID <format=hex, comment="Shader number in the material shader file (.nsh), same numbering as ShaderID in a NUD material. 0x1F003 is the usual one.">;
+    u32 SamplerStateHigh <format=hex, comment="Upper half of the texture sampling setup: bits 0-3 = depth compare mode for shadow textures. Always 0.">;
     if (ExtraPairMode == 1)
     {
-        u32 ExtraParameter0;
-        u32 ExtraParameter1;
+        u32 SamplerState <format=hex, comment=NuccPrimitiveSamplerHelp>;
+        f32 LODBias <comment="Mipmap bias: negative = sharper textures at a distance, positive = blurrier. Usually -1.">;
     }
 
     Assert((u64)EntryCount * 12 <= startof(this) + parentof(this).Size - FTell(),
         "Primitive batch entries exceed chunk payload");
     struct
     {
-        u32 Index0 <comment="Serialized as u32, narrowed to u16 in the first runtime index array.">;
-        u32 Index1 <comment="Serialized as u32, narrowed to u16 in the second runtime index array.">;
-        u32 Field08 <comment="Read and endian-converted, but not retained by the examined parser.">;
-    } Entry[EntryCount] <optimize=false>;
+        u32 CoordIndex <comment="Bone this instance hangs on: position in CoordNodeIndices of the clump. Only the low 16 bits are kept.">;
+        u32 VertexCount <comment="Number of vertices of this instance. It starts where the previous instance ends. Only the low 16 bits are kept.">;
+        u32 Unused08 <comment="Not used: the game reads it and throws it away. Always 0.">;
+    } Entry[EntryCount] <optimize=false, comment="One instance per element: a group of vertices moved by one bone.">;
 } TNuccModelPrimitiveBatch <optimize=false>;

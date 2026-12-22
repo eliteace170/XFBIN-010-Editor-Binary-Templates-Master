@@ -1,0 +1,29 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: soundNameList.bt
+// Purpose: soundNameList: list of cue names (btlcmn, bossSE, common, demoSE, player_se_awa, playerVoice ...).
+//------------------------------------------------
+// 16-bit little-endian count, then 32 bytes per name. The position in the list is the cue number.
+#ifndef CC2_SOUNDNAMELIST_BT
+#define CC2_SOUNDNAMELIST_BT
+
+typedef struct { char Name[32]; } TSoundName <read=ReadSoundName>;
+string ReadSoundName(TSoundName &e) { return e.Name; }
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    LittleEndian();
+    uint16 Count;
+    if (Count > 0) TSoundName Names[Count];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} soundNameList <optimize=false>;
+
+#ifndef XFBIN
+soundNameList SoundNameListData;
+#endif
+
+#endif

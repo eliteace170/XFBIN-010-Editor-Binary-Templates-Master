@@ -1,0 +1,35 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: stageFilter.bt
+// Purpose: stageFilter: colour filter of a stage (.AVA, BTL_* and ADV_*).
+//------------------------------------------------
+// Always 156 bytes, big-endian. Field meanings are inferred from the value ranges.
+#ifndef CC2_STAGEFILTER_BT
+#define CC2_STAGEFILTER_BT
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 End <hidden=true> = FTell() + Size;
+    uint16 Magic <format=hex>;
+    float GainR <comment="1.0 = unchanged">;
+    float GainG;
+    float GainB;
+    int16 BlackR <comment="0 = unchanged">;
+    int16 BlackG;
+    int16 BlackB;
+    int16 WhiteR <comment="255 = unchanged">;
+    int16 WhiteG;
+    int16 WhiteB;
+    int16 SaturationPercent <comment="100 = unchanged">;
+    if (End - FTell() >= 128) uchar Unused[128];
+    if (FTell() < End) uchar NotRead[End - FTell()];
+    LittleEndian();
+} stageFilter <optimize=false>;
+
+#ifndef XFBIN
+stageFilter StageFilterData;
+#endif
+
+#endif

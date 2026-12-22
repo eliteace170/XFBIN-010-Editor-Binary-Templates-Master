@@ -1,0 +1,53 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: afterAttachObjectOld.bt
+// Purpose: afterAttachObject: attached objects in the games before Storm 4.
+//------------------------------------------------
+// Seen in: Storm 3, Revolution. Record size 0x144.
+#ifndef CC2_AFTERATTACHOBJECTOLD_BT
+#define CC2_AFTERATTACHOBJECTOLD_BT
+
+typedef struct
+{
+    local int64 EntryStart <hidden=true> = FTell();
+    char CharacterFilter[8];
+    char TargetFilter[8];
+    char TargetBone[64];
+    char FilePath[64];
+    int32 Type;
+    char ObjectName[64];
+    char SourceBone[64];
+    float Position[3];
+    float Rotation[3];
+    float Scale[3];
+    float MaterialOverride;
+    int32 Param_13C;
+    int32 State;
+    Assert(FTell() == EntryStart + 0x144, "Wrong record size");
+} TAfterAttachObjectOld <read=Read_TAfterAttachObjectOld, optimize=false>;
+
+string Read_TAfterAttachObjectOld(TAfterAttachObjectOld &e)
+{
+    local string s;
+    SPrintf(s, "%s: %s", e.CharacterFilter, e.ObjectName);
+    return s;
+}
+
+typedef struct
+{
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = FTell() + Size;
+    uint32 Count;
+    if (Count > 0)
+        TAfterAttachObjectOld Entries[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar Trailing[PayloadEnd - FTell()];
+} afterAttachObjectOld <optimize=false>;
+
+#ifndef XFBIN
+afterAttachObjectOld AfterAttachObjectOldData;
+#endif
+
+#endif

@@ -1,0 +1,54 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: comboPrm.bt
+// Purpose: comboPrm: combo action links (*_comboPrm).
+//------------------------------------------------
+// Field names come from the stored values (message IDs, file names, coordinates).
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Connections. Version 1001. Record size 0xC.
+#ifndef CC2_COMBOPRM_BT
+#define CC2_COMBOPRM_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 Param_00;
+    int32 Param_04;
+    int32 Param_08;
+} TComboPrm <read=Read_TComboPrm, optimize=false>;
+
+string Read_TComboPrm(TComboPrm &e)
+{
+    local string s;
+    SPrintf(s, "%d  %d  %d", e.Param_00, e.Param_04, e.Param_08);
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    if (Size >= 16)
+    {
+        int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+        FSeek(startof(TableOffset) + TableOffset);
+    }
+    if (Count > 0)
+        TComboPrm Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} comboPrm <optimize=false>;
+
+#ifndef XFBIN
+comboPrm ComboPrmData;
+#endif
+
+#endif

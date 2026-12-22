@@ -1,0 +1,125 @@
+//------------------------------------------------
+// 010 Editor v15 Binary Template
+// File: cpuPlayerParamOld.bt
+// Purpose: cpuPlayerParam: CPU characters in the games before Storm 4.
+//------------------------------------------------
+// Fields were matched to the Storm 4 layout and to the stored values.
+// Param_XX / Text_XX = used field at offset XX whose meaning is not identified.
+// Seen in: Storm 3 and Revolution. Storm 3 is big-endian, Revolution little-endian unless the file says otherwise.
+// Record size 0x70 (Storm3) or 0x8C (Revolution).
+#ifndef CC2_CPUPLAYERPARAMOLD_BT
+#define CC2_CPUPLAYERPARAMOLD_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
+
+typedef struct
+{
+    int32 CharacterId;
+    int32 Type;
+    TBin32String Category0Action;
+    TBin32String Category1Action;
+    TBin32String Text_10;
+    TBin32String Text_14;
+    TBin32String Text_18;
+    TBin32String Text_1C;
+    int32 Unused_20 <comment="0 in every stock file.">;
+    TBin32String Text_24;
+    TBin32String Text_28;
+    int32 Unused_2C <comment="0 in every stock file.">;
+    TBin32String Text_30;
+    TBin32String Text_34;
+    int32 Param_38;
+    int32 Param_3C;
+    TBin32String Text_40;
+    TBin32String Text_44;
+    TBin32String Text_48;
+    int32 Param_4C;
+    int32 Param_50;
+    TBin32String Text_54;
+    TBin32String Text_58;
+    TBin32String Text_5C;
+    TBin32String Text_60;
+    TBin32String Text_64;
+    TBin32String Text_68;
+    TBin32String Text_6C;
+} TCpuPlayerParamOldStorm3 <read=Read_TCpuPlayerParamOldStorm3, optimize=false>;
+
+string Read_TCpuPlayerParamOldStorm3(TCpuPlayerParamOldStorm3 &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.CharacterId, ReadBin32String(e.Category0Action), ReadBin32String(e.Category1Action));
+    return s;
+}
+
+typedef struct
+{
+    int32 CharacterId;
+    int32 Type;
+    TBin32String Category0Action;
+    TBin32String Category1Action;
+    TBin32String Text_10;
+    TBin32String Text_14;
+    TBin32String Text_18;
+    TBin32String Text_1C;
+    int32 Unused_20 <comment="0 in every stock file.">;
+    TBin32String Text_24;
+    TBin32String Text_28;
+    int32 Unused_2C <comment="0 in every stock file.">;
+    TBin32String Text_30;
+    TBin32String Text_34;
+    int32 Param_38;
+    int32 Param_3C;
+    TBin32String Text_40;
+    TBin32String Text_44;
+    TBin32String Text_48;
+    int32 Param_4C;
+    int32 Param_50;
+    TBin32String Text_54;
+    TBin32String Text_58;
+    TBin32String Text_5C;
+    TBin32String Text_60;
+    TBin32String Text_64;
+    int32 Param_68;
+    int32 Param_6C;
+    TBin32String Text_70;
+    TBin32String Text_74;
+    int32 Param_78;
+    TBin32String Text_7C;
+    TBin32String Text_80;
+    int32 Param_84;
+    int32 Param_88;
+} TCpuPlayerParamOldRevolution <read=Read_TCpuPlayerParamOldRevolution, optimize=false>;
+
+string Read_TCpuPlayerParamOldRevolution(TCpuPlayerParamOldRevolution &e)
+{
+    local string s;
+    SPrintf(s, "%d:  %s  %s", e.CharacterId, ReadBin32String(e.Category0Action), ReadBin32String(e.Category1Action));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    if (Size > 0 && ReadUByte(FTell()) != 0) LittleEndian();
+    uint32 Version;
+    uint32 Count;
+    int32 TableOffset <format=hex, comment="Relative to this field; 4 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (ReadUByte(PayloadStart + 4) == 0 && OldTableFits(PayloadStart, Size, 0x70, 8))
+        TCpuPlayerParamOldStorm3 Entries[Count] <optimize=false>;
+    else if (ReadUByte(PayloadStart + 4) != 0 && OldTableFits(PayloadStart, Size, 0x8C, 8))
+        TCpuPlayerParamOldRevolution Entries[Count] <optimize=false>;
+    FSeek(PayloadEnd);
+    LittleEndian();
+} cpuPlayerParamOld <optimize=false>;
+
+#ifndef XFBIN
+cpuPlayerParamOld CpuPlayerParamOldData;
+#endif
+
+#endif

@@ -1,0 +1,198 @@
+//------------------------------------------------
+//--- 010 Editor v10.0.2 Binary Template
+//
+//      File: nuccChunkSpriteAnm.bt
+//   Authors: SutandoTsukai181, TheLeonX, Hydra
+//   Version: 1.0
+//   Purpose: Animation of the parts of a nuccChunkSprite
+//  Category:
+// File Mask:
+//  ID Bytes:
+//   History:
+//   1.0 - Initial release
+//------------------------------------------------
+
+#include "/../include.h";
+
+// Storm 2 and Generations UI files, version 0x79.
+// NX (Storm 3) nuccChunkSpriteAnm::Parse 0x71010EB588, nuccSpriteAnm::Animate 0x7101130C6C,
+// nuccSpriteAnm::Elapse 0x7101130BB8.
+//
+// One value per frame at 30 frames per second, no interpolation. Each list has its own length:
+// after its last frame it holds that value. The animation is as long as the longest list.
+// Every list starts on a multiple of 4 bytes from the start of the chunk payload.
+string ReadSpriteAnmRotationUnit(u16& flags)
+{
+    if (flags & 4) return "angles in 1/8192 radian";
+    if (flags & 2) return "angles in 1/32768 radian";
+    return "angles in degrees";
+}
+
+string ReadSpriteAnmChannels(u16& mask)
+{
+    local string s = "";
+    local string rest = "";
+    if (mask & 0x01) s += "offset ";
+    if (mask & 0x02) s += "scale ";
+    if (mask & 0x04) s += "rotation ";
+    if (mask & 0x08) s += "opacity ";
+    if (mask & 0x20) s += "pattern ";
+    if (mask & 0x40) s += "texture scroll ";
+    if (mask & 0xFF90)
+    {
+        SPrintf(rest, "unknown bits %Xh", mask & 0xFF90);
+        s += rest;
+    }
+    return s;
+}
+
+string ReadSpriteAnmAngle(u16& value)
+{
+    local string s;
+    SPrintf(s, "%d (%.2f degrees)", value, value * 0.00699411);
+    return s;
+}
+
+typedef struct
+{
+    f32 X <comment="Pixels added to the part's horizontal position, positive = right. 0 = where the sprite puts it.">;
+    f32 Y <comment="Pixels added to the part's vertical position, positive = down. 0 = where the sprite puts it.">;
+} TSpriteAnmOffsetKey <read=ReadTSpriteAnmOffsetKey>;
+
+string ReadTSpriteAnmOffsetKey(TSpriteAnmOffsetKey& value)
+{
+    local string s;
+    SPrintf(s, "%.3f, %.3f", value.X, value.Y);
+    return s;
+}
+
+typedef struct
+{
+    f32 X <comment="Width factor around the part's pivot. 1 = normal size, 0 = nothing, 2 = double.">;
+    f32 Y <comment="Height factor around the part's pivot. 1 = normal size, 0 = nothing, 2 = double.">;
+} TSpriteAnmScaleKey <read=ReadTSpriteAnmScaleKey>;
+
+string ReadTSpriteAnmScaleKey(TSpriteAnmScaleKey& value)
+{
+    local string s;
+    SPrintf(s, "%.3f, %.3f", value.X, value.Y);
+    return s;
+}
+
+typedef struct
+{
+    f32 U <comment="Texture pixels added to the left and right edge of the shown texture area. 0 = no shift.">;
+    f32 V <comment="Texture pixels added to the top and bottom edge of the shown texture area. 0 = no shift.">;
+} TSpriteAnmScrollKey <read=ReadTSpriteAnmScrollKey>;
+
+string ReadTSpriteAnmScrollKey(TSpriteAnmScrollKey& value)
+{
+    local string s;
+    SPrintf(s, "%.3f, %.3f", value.U, value.V);
+    return s;
+}
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        TSpriteAnmOffsetKey Keys[LastFrame + 1] <comment="Movement of the part in pixels, one entry per frame.">;
+    }
+} TSpriteAnmOffsetTrack <optimize=false>;
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        TSpriteAnmScaleKey Keys[LastFrame + 1] <comment="Size of the part, one entry per frame.">;
+    }
+} TSpriteAnmScaleTrack <optimize=false>;
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        if (parentof(parentof(this)).RotationUnit & 4)
+        {
+            u16 Angles[LastFrame + 1] <read=ReadSpriteAnmAngle, comment="Turn around the part's pivot in 1/8192 radian (51472 = full turn), one per frame. Always 0 in stock files.">;
+        }
+        else if (parentof(parentof(this)).RotationUnit & 2)
+        {
+            u16 Angles[LastFrame + 1] <comment="Turn around the part's pivot in 1/32768 radian, one per frame. This unit is not used by stock files.">;
+        }
+        else
+        {
+            u16 Angles[LastFrame + 1] <comment="Turn around the part's pivot in whole degrees, one per frame. This unit is not used by stock files.">;
+        }
+        if ((LastFrame + 1) & 1)
+        {
+            u16 Padding <comment="Filler so the next list starts on a multiple of 4 bytes. Not read.">;
+        }
+    }
+} TSpriteAnmRotationTrack <optimize=false>;
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        f32 Opacities[LastFrame + 1] <comment="Opacity per frame, 0 = invisible, 1 = as stored in the sprite. Multiplied by the part's Alpha.">;
+    }
+} TSpriteAnmOpacityTrack <optimize=false>;
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        s16 Patterns[LastFrame + 1] <comment="Which entry of the part's Patterns list is shown on each frame, counted from 0.">;
+        if ((LastFrame + 1) & 1)
+        {
+            u16 Padding <comment="Filler so the next list starts on a multiple of 4 bytes. Not read.">;
+        }
+    }
+} TSpriteAnmPatternTrack <optimize=false>;
+
+typedef struct
+{
+    s32 LastFrame <comment="Number of the last frame in the list, counted from 0, so the list has one value more. -1 = no values.">;
+    if (LastFrame >= 0)
+    {
+        TSpriteAnmScrollKey Keys[LastFrame + 1] <comment="Shift of the shown texture area in texture pixels, one entry per frame.">;
+    }
+} TSpriteAnmScrollTrack <optimize=false>;
+
+typedef struct
+{
+    u16 PartIndex <comment="Which part of the sprite is animated: its number in the Parts list of the nuccChunkSprite, counted from 0.">;
+    u16 Channels <read=ReadSpriteAnmChannels, comment="Lists that follow: 1 offset, 2 scale, 4 rotation, 8 opacity, 20h pattern, 40h texture scroll. A missing one leaves the part alone.">;
+    if (Channels & 0x01) { struct TSpriteAnmOffsetTrack Offset <comment="Movement of the part, added to its place in the sprite.">; }
+    if (Channels & 0x02) { struct TSpriteAnmScaleTrack Scale <comment="Size of the part around its pivot.">; }
+    if (Channels & 0x04) { struct TSpriteAnmRotationTrack Rotation <comment="Turning of the part around its pivot.">; }
+    if (Channels & 0x08) { struct TSpriteAnmOpacityTrack Opacity <comment="Fading of the part.">; }
+    if (Channels & 0x20) { struct TSpriteAnmPatternTrack Pattern <comment="Flipbook: which texture area is shown.">; }
+    if (Channels & 0x40) { struct TSpriteAnmScrollTrack TextureScroll <comment="Shift of the texture inside the part.">; }
+} TSpriteAnmPart <optimize=false, read=ReadTSpriteAnmPart>;
+
+string ReadTSpriteAnmPart(TSpriteAnmPart& value)
+{
+    local string s;
+    SPrintf(s, "part %d: %s", value.PartIndex, ReadSpriteAnmChannels(value.Channels));
+    return s;
+}
+
+typedef struct
+{
+    u32 PartCount <comment="Number of animated parts in Parts. Parts of the sprite that are not listed keep their normal look.">;
+    u32 SpriteIndex <read=ReadTXfbinChunkIndexU32(this, parentof(parentof(parentof(this))).pageStart), comment="nuccChunkSprite that is animated, as a chunk number within this page.">;
+    u16 RotationUnit <read=ReadSpriteAnmRotationUnit, comment="Unit of all rotation angles: 4 = 1/8192 radian, 2 = 1/32768 radian, else degrees. 4 in every stock file.">;
+    u16 DataSize <comment="Size in bytes of everything after this field. Limits one animation to 65535 bytes.">;
+    local int SpriteAnmIndex <hidden=true>;
+    for (SpriteAnmIndex = 0; SpriteAnmIndex < PartCount; SpriteAnmIndex++)
+    {
+        struct TSpriteAnmPart Parts <comment="Animation of one part of the sprite.">;
+    }
+} TNuccSpriteAnm <optimize=false>;

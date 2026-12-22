@@ -1,96 +1,71 @@
 //------------------------------------------------
-//--- 010 Editor v13.0.1 Binary Template
-//
-//      File: 
-//   Authors: 
-//   Version: 
-//   Purpose: 
-//  Category: 
-// File Mask: 
-//  ID Bytes: 
-//   History: 
+// 010 Editor v15 Binary Template
+// File: finalSpSkillCutIn.bt
+// Purpose: finalSpSkillCutIn: ultimate finish screens. Record size 0x4D8.
+// Victim records are 0x18 bytes and start at +0x24, so their pointers are not 8-byte aligned.
 //------------------------------------------------
+#ifndef CC2_FINALSPSKILLCUTIN_BT
+#define CC2_FINALSPSKILLCUTIN_BT
+
+#ifndef XFBIN // xfbin.bt includes the shared files itself
+#include "binaryCommon.bt"
+#endif
 
 typedef struct
 {
-BigEndian();
+    int32 PresetId;
+    TBinString FinishFile;
+    TBinString FinishName;
+    int32 Unused <comment="Never read by the game.">;
+} TFinishVictim <read=ReadFinishVictim, optimize=false>;
 
-
-uint size;
-LittleEndian();
-uint Version;
-uint Count;
-FSkip(8);
-local int Pos;
-local int PlayerSettingID;
-local int OUGI_Name;
-local int string_count = 0;
-
-struct
+string ReadFinishVictim(TFinishVictim &e)
 {
-	struct
-	{
-		int32 StoryModeID;
-		int32 TeamUltID;
-		int32 PlayerSettingID;
-		int32 unk_CostumeSlot;
-		uint64 OUGI1_Offset;
-		if (OUGI1_Offset > 0)
-		{
-			Pos = FTell();
-			FSeek(Pos + OUGI1_Offset - 8);
-			string OUGI_Name;
-			FSeek(Pos);
-		}
-		uint64 OUGI1_Offset2;
-		if (OUGI1_Offset2 > 0)
-		{
-			Pos = FTell();
-			FSeek(Pos + OUGI1_Offset2 - 8);
-			string OUGI_Name2;
-			FSeek(Pos);
-		}
-		int32 Padding1;
-		
-		local int i;
-		struct
-		{
-			for (i = 0; i < 50; i++)
-			{	
-				struct
-				{
-					int32 PlayerSettingID_Victim;
-					uint64 Victim_FileName_Offest;
-					if (Victim_FileName_Offest > 0)
-					{
-						Pos = FTell();
-						FSeek(Pos + Victim_FileName_Offest - 8);
-						string Spl_Fin_FileName;
-						FSeek(Pos);
-					}
-					uint64 Victim_TextureName_Offest;
-					if (Victim_TextureName_Offest > 0)
-					{
-						Pos = FTell();
-						FSeek(Pos + Victim_TextureName_Offest - 8);
-						string Spl_Fin_TextureName;
-						FSeek(Pos);
-					}
-					FSkip(4);
-				}Victim <read = PlayerSettingID_Victim>;
-			}
-		}Spl_Fin_Victims;
-
-		
-		int32 Padding2;
-	}finalsp[Count] <read = PlayerSettingID, optimize = false>;
-}finalSpSkillCutInEntries <optimize = false>;
-
-struct
-{
-	  
-
-}finalSpSkillCutInStrings <optimize = false>;
-
+    local string s;
+    SPrintf(s, "Preset %d: %s", e.PresetId, ReadBinString(e.FinishName));
+    return s;
 }
-finalSpSkillCutIn <optimize = false>;
+
+typedef struct
+{
+    int32 StoryModeId <comment="-1 = any.">;
+    int32 TeamUltimateId;
+    int32 PlayerSettingId;
+    int32 UltimateSlot;
+    TBinString FinishFile;
+    TBinString FinishName;
+    int32 Unused1 <comment="Never read by the game.">;
+    TFinishVictim Victim[50] <optimize=false, comment="Finish used against a specific opponent preset.">;
+    int32 Unused2 <comment="Never read by the game.">;
+} TFinalSpSkillCutIn <read=ReadFinalSpSkillCutIn, optimize=false>;
+
+string ReadFinalSpSkillCutIn(TFinalSpSkillCutIn &e)
+{
+    local string s;
+    SPrintf(s, "Preset %d ultimate %d: %s", e.PlayerSettingId, e.UltimateSlot, ReadBinString(e.FinishName));
+    return s;
+}
+
+typedef struct
+{
+    local int64 PayloadStart <hidden=true> = FTell();
+    BigEndian();
+    uint32 Size <comment="Bytes after this big-endian size field.">;
+    LittleEndian();
+    local int64 PayloadEnd <hidden=true> = PayloadStart + 4 + Size;
+    uint32 Version;
+    uint32 Count;
+    int64 TableOffset <format=hex, comment="Relative to this field; 8 = the records follow right away.">;
+    FSeek(startof(TableOffset) + TableOffset);
+    if (Count > 0)
+        TFinalSpSkillCutIn finalsp[Count] <optimize=false>;
+    if (FTell() < PayloadEnd)
+        uchar StringTable[PayloadEnd - FTell()] <comment="Text the records point at.">;
+} finalSpSkillCutIn <optimize=false>;
+
+#ifndef XFBIN
+// Run directly on an extracted nuccChunkBinary payload (from its size word).
+finalSpSkillCutIn Data;
+#endif
+
+#endif // CC2_FINALSPSKILLCUTIN_BT
